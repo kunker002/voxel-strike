@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOXEL STRIKE 2.0 像素突击 — 4 地图 · 无人机改装库 · WebSocket/WebRTC 联机</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a; --surface: rgba(15, 23, 42, 0.84); --surface-strong: rgba(15, 23, 42, 0.94);
+      --border: rgba(255, 255, 255, 0.14); --text: #f8fafc; --muted: #94a3b8;
+      --accent: #0ea5e9; --accent-hot: #f59e0b; --drone: #10b981; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-dark); color: var(--text); font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
+    #game-root { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    #gl-canvas, #hud-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #hud-canvas { pointer-events: none; }
+    .hidden { display: none !important; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.72));
+      backdrop-filter: blur(4px); z-index: 20;
+    }
+    .overlay.garage-view {
+      justify-content: flex-end;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.65) 55%, rgba(15, 23, 42, 0.88) 100%);
+      backdrop-filter: none;
+    }
+    .panel {
+      width: min(920px, 100%); max-height: 92vh; overflow-y: auto;
+      background: var(--surface-strong); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px 26px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .overlay.garage-view .panel { width: min(560px, 95vw); padding: 15px 18px; }
+    .overlay.garage-view .brand-header { padding-bottom: 8px; margin-bottom: 10px; }
+    .overlay.garage-view .tab-bar { margin-bottom: 10px; }
+    .overlay.garage-view .choice-row { margin-bottom: 9px; gap: 7px; }
+    .overlay.garage-view .choice-btn { padding: 7px 9px; }
+    .overlay.garage-view .stat-grid { padding: 8px 11px; margin-bottom: 10px; }
+    .panel-sm { width: min(460px, 100%); text-align: center; }
+    .brand-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .brand-title { font-size: 24px; font-weight: 900; letter-spacing: 0.06em; color: #ffffff; }
+    .brand-title span { color: var(--accent); }
+    .brand-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { padding: 8px 15px; border-radius: 9px; border: 1px solid var(--border); background: rgba(30, 41, 59, 0.72); color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .tab-btn:hover { background: rgba(51, 65, 85, 0.85); }
+    .tab-btn.active { background: rgba(14, 165, 233, 0.22); border-color: var(--accent); color: #ffffff; }
+    .tab-btn[data-tab="garage"].active { background: rgba(16, 185, 129, 0.22); border-color: var(--drone); }
+    .net-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 99px; background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border); color: #94a3b8; }
+    .net-pill.online { border-color: rgba(16, 185, 129, 0.65); color: #34d399; }
+    .lobby-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+    @media (max-width: 760px) { .lobby-grid { grid-template-columns: 1fr; } }
+    .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+    .choice-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+    .map-grid { gap: 6px; }
+    .map-grid .choice-btn { padding: 7px 9px; }
+    .map-grid .choice-title { font-size: 12.5px; }
+    .map-grid .choice-desc { font-size: 10.5px; }
+    .choice-row-3 { grid-template-columns: repeat(3, 1fr); }
+    .choice-row-4 { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 560px) { .choice-row-3, .choice-row-4 { grid-template-columns: repeat(2, 1fr); } }
+    .choice-btn { text-align: left; background: rgba(30, 41, 59, 0.72); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; color: var(--text); cursor: pointer; }
+    .choice-btn:hover { background: rgba(51, 65, 85, 0.85); }
+    .choice-btn.active { background: rgba(14, 165, 233, 0.22); border-color: var(--accent); }
+    .choice-btn[data-mode="drone"].active, .garage-opt.active { background: rgba(16, 185, 129, 0.22); border-color: var(--drone); }
+    .choice-title { font-size: 13px; font-weight: 800; margin-bottom: 2px; }
+    .choice-desc { font-size: 11px; color: var(--muted); line-height: 1.32; }
+    .paint-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; background: rgba(30, 41, 59, 0.58); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 14px; }
+    .stat-item { font-size: 11.5px; font-weight: 700; color: #cbd5e1; }
+    .stat-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .stat-track { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .stat-fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #34d399); transition: width 0.2s ease; }
+    .controls-card { background: rgba(30, 41, 59, 0.55); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 13px; }
+    .ctrl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 12px; color: #cbd5e1; }
+    .ctrl-list b { display: inline-block; min-width: 50px; color: #38bdf8; font-family: ui-monospace, monospace; }
+    .slider-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #cbd5e1; margin-bottom: 13px; }
+    .slider-row input { flex: 1; accent-color: var(--accent); }
+    .net-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 720px) { .net-grid { grid-template-columns: 1fr; } }
+    .net-card { background: rgba(30, 41, 59, 0.56); border: 1px solid var(--border); border-radius: 11px; padding: 13px 14px; margin-bottom: 12px; }
+    .input-row { display: flex; gap: 8px; margin-bottom: 9px; align-items: center; }
+    .text-input, .code-area { width: 100%; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px; padding: 8px 10px; color: #f8fafc; font-size: 12.5px; font-family: ui-monospace, monospace; }
+    .code-area { min-height: 62px; resize: vertical; margin-bottom: 8px; font-size: 11px; }
+    .mini-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: rgba(14, 165, 233, 0.22); color: #e0f2fe; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .mini-btn.green { background: rgba(16, 185, 129, 0.24); border-color: rgba(16, 185, 129, 0.55); color: #d1fae5; }
+    .mini-btn.danger { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.5); color: #fee2e2; }
+    .net-status-box { font-size: 12px; font-weight: 700; padding: 9px 12px; border-radius: 9px; background: rgba(15, 23, 42, 0.82); border: 1px solid var(--border); color: #93c5fd; margin-bottom: 12px; }
+    .net-status-box.err { border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #cbd5e1; margin-top: 6px; cursor: pointer; }
+    .primary-btn { width: 100%; padding: 13px 20px; border: none; border-radius: 10px; background: #0ea5e9; color: #082f49; font-size: 15px; font-weight: 900; letter-spacing: 0.08em; cursor: pointer; }
+    .secondary-btn { width: 100%; padding: 10px 16px; border: 1px solid var(--border); border-radius: 10px; background: rgba(30, 41, 59, 0.85); color: var(--text); font-size: 13.5px; font-weight: 700; cursor: pointer; margin-top: 9px; }
+    #hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+    .hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 16px; }
+    .hud-stat { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+    .hud-stat-label { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 0.08em; }
+    .hud-stat-val { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .hud-divider { width: 1px; height: 26px; background: var(--border); }
+    .hud-mode-chip { font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 6px; background: rgba(14, 165, 233, 0.22); color: #38bdf8; white-space: nowrap; }
+    .control-badge { position: absolute; top: 160px; left: 16px; font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 7px; background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); color: #cbd5e1; max-width: 320px; }
+    .control-badge.fallback { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+    .kill-feed { position: absolute; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    .kf-row { background: rgba(15, 23, 42, 0.78); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+    .kf-row.kf-you { border-color: rgba(56, 189, 248, 0.65); }
+    .kf-k { color: #38bdf8; } .kf-w { color: #fbbf24; margin: 0 6px; font-size: 11px; } .kf-v { color: #f87171; }
+    .hud-bottom-left { position: absolute; left: 18px; bottom: 18px; width: 256px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .hp-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+    .hp-num { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+    .speed-val { font-size: 12px; font-weight: 800; font-family: ui-monospace, monospace; color: #38bdf8; }
+    .bar-track { height: 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .bar-fill-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .sub-bar-wrap { margin-top: 9px; }
+    .sub-bar-label { font-size: 11px; font-weight: 700; color: #93c5fd; margin-bottom: 4px; }
+    .bar-fill-sub { height: 6px; width: 100%; background: #38bdf8; }
+    .hud-bottom-right { position: absolute; right: 18px; bottom: 18px; min-width: 245px; text-align: right; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+    .weapon-name { font-size: 12px; font-weight: 800; color: var(--accent-hot); margin-bottom: 3px; }
+    .ammo-line { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
+    .ammo-main { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+    .ammo-sub { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+    .scoreboard-modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(540px, 92vw); background: var(--surface-strong); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; z-index: 15; }
+    .sb-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    .sb-table th, .sb-table td { padding: 7px 10px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .sb-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .sb-you td { color: #38bdf8; font-weight: 800; background: rgba(14, 165, 233, 0.12); }
+    .sb-peer td { color: #34d399; font-weight: 700; }
+    .end-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0; }
+    .end-card { background: rgba(30, 41, 59, 0.7); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .end-card-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .end-card-val { font-size: 22px; font-weight: 900; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="hud-canvas"></canvas>
+
+    <div id="hud-layer" class="hidden">
+      <div class="hud-top">
+        <div class="hud-stat"><span class="hud-stat-label">TIME</span><span id="hud-timer" class="hud-stat-val">03:00</span></div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat"><span class="hud-stat-label">SCORE</span><span id="hud-score" class="hud-stat-val">0</span></div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat"><span class="hud-stat-label">K / D</span><span id="hud-kd" class="hud-stat-val">0 / 0</span></div>
+        <div id="hud-mode-chip" class="hud-mode-chip">经典对战 · FPS</div>
+        <div id="hud-net-chip" class="hud-mode-chip hidden" style="background:rgba(16,185,129,0.22);color:#34d399;">在线 1人</div>
+      </div>
+      <div id="control-badge" class="control-badge">点击画面锁定鼠标 · V 切换 FPS/TPS</div>
+      <div id="kill-feed" class="kill-feed"></div>
+      <div class="hud-bottom-left">
+        <div class="hp-row">
+          <div><span class="hud-stat-label">HP </span><span id="hp-text" class="hp-num">100</span></div>
+          <div id="speed-val" class="speed-val">0 SPD</div>
+        </div>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill-hp"></div></div>
+        <div id="sub-bar-wrap" class="sub-bar-wrap">
+          <div id="sub-bar-label" class="sub-bar-label">连杀充能</div>
+          <div class="bar-track"><div id="sub-bar-fill" class="bar-fill-sub"></div></div>
+        </div>
+      </div>
+      <div class="hud-bottom-right">
+        <div id="weapon-name" class="weapon-name">突击步枪 MK-4</div>
+        <div class="ammo-line">
+          <span id="ammo-main" class="ammo-main">30</span>
+          <span id="ammo-sub" class="ammo-sub">/ 30</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="scoreboard-modal" class="scoreboard-modal hidden">
+      <div class="section-label">实时战绩榜 (按住 TAB 查看)</div>
+      <table class="sb-table">
+        <thead><tr><th>排名</th><th>玩家 / 机体</th><th>击杀</th><th>阵亡</th><th>积分</th></tr></thead>
+        <tbody id="scoreboard-body"></tbody>
+      </table>
+    </div>
+
+    <div id="menu-overlay" class="overlay">
+      <div class="panel">
+        <div class="brand-header">
+          <h1 class="brand-title">VOXEL <span>STRIKE</span> // 像素突击 2.1</h1>
+          <div class="brand-sub">8 地图 · 无人机深度改装 · WebSocket / WebRTC 联机对战</div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="play" id="tab-play">快速开战</button>
+          <button class="tab-btn" data-tab="garage" id="tab-garage">无人机改装库 (3D预览)</button>
+          <button class="tab-btn" data-tab="multiplayer" id="tab-multiplayer">联机对战 (WS / WebRTC)</button>
+          <div id="lobby-net-pill" class="net-pill">单机离线</div>
+        </div>
+
+        <div id="pane-play" class="lobby-grid">
+          <div>
+            <div class="section-label">1. 选择对战模式</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-mode="classic" id="mode-classic"><div class="choice-title">经典竞技对战</div><div class="choice-desc">Krunker 滑铲跳、4大枪械、3连杀召唤改装无人机</div></button>
+              <button class="choice-btn" data-mode="drone" id="mode-drone"><div class="choice-title">FPV 无人机空战</div><div class="choice-desc">驾驶你改装的穿越机空战，支持航电 HUD / 导弹 / 穿环</div></button>
+            </div>
+            <div class="section-label">2. 战场地图 (8张 3D 战术图 · 点击实时切换 3D 预览)</div>
+            <div class="choice-row map-grid">
+              <button class="choice-btn active" data-map="sandstorm" id="map-sandstorm"><div class="choice-title"><span class="paint-swatch" style="background:#d9b98b"></span>沙尘前哨</div><div class="choice-desc">对称庭院 · 拱门木箱</div></button>
+              <button class="choice-btn" data-map="skyline" id="map-skyline"><div class="choice-title"><span class="paint-swatch" style="background:#38bdf8"></span>天际枢纽</div><div class="choice-desc">高空停机坪 · 摩天连廊</div></button>
+              <button class="choice-btn" data-map="cargo" id="map-cargo"><div class="choice-title"><span class="paint-swatch" style="background:#f59e0b"></span>集装箱码头</div><div class="choice-desc">港口巷战 · 巨型龙门吊</div></button>
+              <button class="choice-btn" data-map="canyon" id="map-canyon"><div class="choice-title"><span class="paint-swatch" style="background:#ea580c"></span>峡谷雷达站</div><div class="choice-desc">日落红岩 · 双桥与雷达塔</div></button>
+              <button class="choice-btn" data-map="arctic" id="map-arctic"><div class="choice-title"><span class="paint-swatch" style="background:#bae6fd"></span>极地科研站</div><div class="choice-desc">冰原雪地 · 橙白科考舱</div></button>
+              <button class="choice-btn" data-map="cyber" id="map-cyber"><div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>霓虹夜市</div><div class="choice-desc">午夜赛博城 · 高架轻轨</div></button>
+              <button class="choice-btn" data-map="temple" id="map-temple"><div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>丛林神庙</div><div class="choice-desc">阶梯金字塔 · 遗迹石拱</div></button>
+              <button class="choice-btn" data-map="carrier" id="map-carrier"><div class="choice-title"><span class="paint-swatch" style="background:#64748b"></span>航空母舰</div><div class="choice-desc">航母甲板 · 舰岛与战机</div></button>
+            </div>
+            <div class="section-label">3. 初始视角 (局内按 V 随时切换)</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-persp="fps" id="persp-fps"><div class="choice-title">FPS 第一人称</div><div class="choice-desc">3D 持枪 / 无人机机鼻 FPV 航电</div></button>
+              <button class="choice-btn" data-persp="tps" id="persp-tps"><div class="choice-title">TPS 第三人称</div><div class="choice-desc">越肩战术 / 无人机追尾动态倾转</div></button>
+            </div>
+          </div>
+          <div>
+            <div id="loadout-section">
+              <div class="section-label">4. 经典模式武器职业 (局内按 1-4 切换)</div>
+              <div class="choice-row">
+                <button class="choice-btn active" data-weapon="ar" id="wpn-ar"><div class="choice-title">1 突击步枪</div><div class="choice-desc">均衡全自动 · 30发</div></button>
+                <button class="choice-btn" data-weapon="sniper" id="wpn-sniper"><div class="choice-title">2 栓动狙击</div><div class="choice-desc">右键开镜 · 爆头秒杀</div></button>
+                <button class="choice-btn" data-weapon="smg" id="wpn-smg"><div class="choice-title">3 冲锋枪</div><div class="choice-desc">极速移速 · 高射速</div></button>
+                <button class="choice-btn" data-weapon="shotgun" id="wpn-shotgun"><div class="choice-title">4 战术霰弹</div><div class="choice-desc">近战爆发 · 霰弹跳</div></button>
+              </div>
+            </div>
+            <div class="controls-card">
+              <div class="section-label">核心按键指南</div>
+              <div class="ctrl-list">
+                <div><b>WASD</b> 移动 / 飞行</div><div><b>鼠标左键</b> 开火 / 机炮</div>
+                <div><b>SPACE</b> 跳跃 / 攀升</div><div><b>鼠标右键</b> 开镜 / 副武器</div>
+                <div><b>SHIFT/C</b> 滑铲 / 加速下降</div><div><b>V</b> 切换 FPS / TPS</div>
+                <div><b>Q / F</b> 召唤机 / 飞控</div><div><b>E / R</b> 战术核心 / 换弹</div>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>鼠标灵敏度</span>
+              <input id="sens-slider" type="range" min="1" max="10" step="0.5" value="4.8" />
+              <span id="sens-value">4.8</span>
+            </div>
+            <button id="btn-start" class="primary-btn">DEPLOY · 进入战斗</button>
+          </div>
+        </div>
+
+        <div id="pane-garage" class="hidden">
+          <div class="stat-grid">
+            <div class="stat-item"><div class="stat-head"><span>装甲耐久 (HP)</span><span id="stat-armor-val">125 HP</span></div><div class="stat-track"><div id="stat-armor-bar" class="stat-fill" style="width:74%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>飞行极速</span><span id="stat-speed-val">76</span></div><div class="stat-track"><div id="stat-speed-bar" class="stat-fill" style="width:76%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>火力输出</span><span id="stat-fire-val">76</span></div><div class="stat-track"><div id="stat-fire-bar" class="stat-fill" style="width:76%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>机动敏捷</span><span id="stat-agility-val">78</span></div><div class="stat-track"><div id="stat-agility-bar" class="stat-fill" style="width:78%"></div></div></div>
+          </div>
+          <div class="section-label">机身框架 Chassis Frame</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt" data-slot="frame" data-val="viper"><div class="choice-title">毒蛇竞速架</div><div class="choice-desc">95HP · 极速敏捷</div></button>
+            <button class="choice-btn garage-opt active" data-slot="frame" data-val="hornet"><div class="choice-title">大黄蜂均衡</div><div class="choice-desc">125HP · 均衡四轴</div></button>
+            <button class="choice-btn garage-opt" data-slot="frame" data-val="titan"><div class="choice-title">泰坦重装艇</div><div class="choice-desc">175HP · 重型装甲</div></button>
+          </div>
+          <div class="section-label">主武器系统 Primary Weapon (左键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="primary" data-val="pulse"><div class="choice-title">双联脉冲炮</div><div class="choice-desc">精准均衡连射</div></button>
+            <button class="choice-btn garage-opt" data-slot="primary" data-val="gatling"><div class="choice-title">超频火神枪</div><div class="choice-desc">超高射速弹幕</div></button>
+            <button class="choice-btn garage-opt" data-slot="primary" data-val="railgun"><div class="choice-title">轨道狙击炮</div><div class="choice-desc">68单发电磁束</div></button>
+          </div>
+          <div class="section-label">挂载副武器 Ordnance (右键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="ordnance" data-val="homing"><div class="choice-title">追踪微导弹</div><div class="choice-desc">2发自动锁敌</div></button>
+            <button class="choice-btn garage-opt" data-slot="ordnance" data-val="swarm"><div class="choice-title">蜂群火箭巢</div><div class="choice-desc">4发高速齐射</div></button>
+            <button class="choice-btn garage-opt" data-slot="ordnance" data-val="shockbomb"><div class="choice-title">电弧震爆弹</div><div class="choice-desc">11m 范围瘫痪</div></button>
+          </div>
+          <div class="section-label">核心战术模块 Tactical Core (E 键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="core" data-val="emp"><div class="choice-title">EMP 电磁脉冲</div><div class="choice-desc">瘫痪敌机+反导</div></button>
+            <button class="choice-btn garage-opt" data-slot="core" data-val="overdrive"><div class="choice-title">量子过载引擎</div><div class="choice-desc">5s无限氮气+射速</div></button>
+            <button class="choice-btn garage-opt" data-slot="core" data-val="nanorepair"><div class="choice-title">纳米修复护盾</div><div class="choice-desc">+55HP+减伤护盾</div></button>
+          </div>
+          <div class="section-label">机体涂装与 LED 灯效 Paint Livery</div>
+          <div class="choice-row choice-row-4">
+            <button class="choice-btn garage-opt active" data-slot="paint" data-val="cobalt"><div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>钴蓝</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="blaze"><div class="choice-title"><span class="paint-swatch" style="background:#fb923c"></span>烈焰</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="emerald"><div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>翠绿</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="gold"><div class="choice-title"><span class="paint-swatch" style="background:#fbbf24"></span>鎏金</div></button>
+          </div>
+          <button id="btn-launch-drone" class="primary-btn" style="background:#10b981;color:#052e16;">驾驶改装无人机立即出击</button>
+        </div>
+
+        <div id="pane-multiplayer" class="hidden">
+          <div id="net-status-box" class="net-status-box">当前状态：离线单机模式（可任选下方一种方式开启实时联机）</div>
+          <div class="net-grid">
+            <div>
+              <div class="net-card">
+                <div class="section-label">玩家身份与房间设置</div>
+                <div class="input-row">
+                  <input id="net-name" class="text-input" placeholder="你的代号" value="ACE-01" maxlength="14" />
+                  <input id="net-room" class="text-input" placeholder="房间号" value="ROOM-1" maxlength="18" />
+                </div>
+                <label class="checkbox-row"><input id="net-fill-bots" type="checkbox" checked /><span>联机房间同时填充 AI 机器人（取消可纯真人 1v1）</span></label>
+              </div>
+              <div class="net-card">
+                <div class="section-label">方式 1：同浏览器多标签秒联机 (零配置)</div>
+                <div class="choice-desc" style="margin-bottom:8px;">开启后，在新标签页再打开本页面点击同按钮，立刻同图互打！</div>
+                <div class="input-row" style="margin-bottom:0;">
+                  <button id="btn-net-local" class="mini-btn green">开启多标签联机</button>
+                  <button id="btn-net-disconnect" class="mini-btn danger">断开联机</button>
+                </div>
+              </div>
+              <div class="net-card">
+                <div class="section-label">方式 2：WebSocket 房间服 (局域网/公网)</div>
+                <div class="choice-desc" style="margin-bottom:8px;">运行工程中 <code>node server/ws-server.js</code> 即可启动零依赖中继服</div>
+                <div class="input-row" style="margin-bottom:0;">
+                  <input id="net-ws-url" class="text-input" value="ws://localhost:8765" />
+                  <button id="btn-net-ws" class="mini-btn">连接 WS</button>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="net-card" style="height:calc(100% - 12px);">
+                <div class="section-label">方式 3：WebRTC P2P 无服务器直连</div>
+                <div class="choice-desc" style="margin-bottom:8px;">① <b>房主</b>点「生成邀请码」发给好友 → ② <b>好友</b>粘贴点「加入并生成应答码」回传 → ③ <b>房主</b>粘贴点「完成直连」</div>
+                <textarea id="rtc-code" class="code-area" placeholder="在此粘贴或复制 P2P 邀请码 / 应答码..."></textarea>
+                <div class="input-row" style="flex-wrap:wrap;">
+                  <button id="btn-rtc-offer" class="mini-btn">1. 生成邀请码</button>
+                  <button id="btn-rtc-join" class="mini-btn green">2. 加入并生成应答码</button>
+                  <button id="btn-rtc-answer" class="mini-btn">3. 房主完成直连</button>
+                  <button id="btn-rtc-copy" class="mini-btn">复制信令码</button>
+                </div>
+                <button id="btn-net-deploy" class="primary-btn" style="margin-top:8px;">进入联机战场</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="panel panel-sm">
+        <h2 class="brand-title" style="font-size:22px;margin-bottom:6px;">GAME PAUSED · 暂停</h2>
+        <p class="brand-sub" style="margin-bottom:18px;">按 ESC 或点击下方按钮返回战场</p>
+        <button id="btn-resume" class="primary-btn">继续战斗</button>
+        <button id="btn-toggle-persp" class="secondary-btn">切换第一人称 / 第三人称 (V)</button>
+        <button id="btn-switch-mode-pause" class="secondary-btn">快速切换：经典对战 ⇄ FPV 无人机模式</button>
+        <button id="btn-restart" class="secondary-btn">重新开始本局</button>
+        <button id="btn-to-menu" class="secondary-btn">返回主大厅 / 改装库</button>
+      </div>
+    </div>
+
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="panel panel-sm">
+        <h2 id="end-title" class="brand-title" style="font-size:22px;margin-bottom:6px;">对局结束</h2>
+        <div class="end-stats">
+          <div class="end-card"><div class="end-card-label">总积分</div><div id="end-score" class="end-card-val">0</div></div>
+          <div class="end-card"><div class="end-card-label">总击杀</div><div id="end-kills" class="end-card-val">0</div></div>
+          <div class="end-card"><div class="end-card-label">K / D 比</div><div id="end-kd" class="end-card-val">0.00</div></div>
+          <div class="end-card"><div class="end-card-label">命中率</div><div id="end-acc" class="end-card-val">0%</div></div>
+        </div>
+        <div class="brand-sub" style="margin-bottom:16px;">最高连杀：<span id="end-streak" style="color:#fbbf24;font-weight:800;">0</span></div>
+        <button id="btn-play-again" class="primary-btn">再来一局</button>
+        <button id="btn-end-menu" class="secondary-btn">返回大厅更换模式 / 改装</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(() => {
+  'use strict';
+  const DEG2RAD = Math.PI / 180, RAD2DEG = 180 / Math.PI;
+  const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const damp = (a, b, l, dt) => lerp(a, b, 1 - Math.exp(-l * dt));
+  const vec3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
+  const v3Add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+  const v3Sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const v3Scale = (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s });
+  const v3Dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const v3Len = (a) => Math.hypot(a.x, a.y, a.z);
+  const v3Dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const v3Norm = (a) => { const l = Math.hypot(a.x, a.y, a.z); return l < 1e-6 ? { x: 0, y: 0, z: 0 } : { x: a.x / l, y: a.y / l, z: a.z / l }; };
+  const forwardFromYawPitch = (yaw, pitch) => { const cp = Math.cos(pitch); return { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp }; };
+  const rightFromYaw = (yaw) => ({ x: Math.cos(yaw), y: 0, z: Math.sin(yaw) });
+
+  function mat4Perspective(fovRad, aspect, near, far, out = new Float32Array(16)) {
+    const f = 1 / Math.tan(fovRad * 0.5), nf = 1 / (near - far); out.fill(0);
+    out[0] = f / aspect; out[5] = f; out[10] = (far + near) * nf; out[11] = -1; out[14] = 2 * far * near * nf; return out;
+  }
+  function mat4LookAt(eye, target, up, out = new Float32Array(16)) {
+    let zx = eye.x - target.x, zy = eye.y - target.y, zz = eye.z - target.z, zl = Math.hypot(zx, zy, zz);
+    if (zl < 1e-6) { zz = 1; zl = 1; } zx /= zl; zy /= zl; zz /= zl;
+    let xx = up.y * zz - up.z * zy, xy = up.z * zx - up.x * zz, xz = up.x * zy - up.y * zx, xl = Math.hypot(xx, xy, xz);
+    if (xl < 1e-6) { xx = 1; xy = 0; xz = 0; } else { xx /= xl; xy /= xl; xz /= xl; }
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0; out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye.x + xy * eye.y + xz * eye.z); out[13] = -(yx * eye.x + yy * eye.y + yz * eye.z); out[14] = -(zx * eye.x + zy * eye.y + zz * eye.z); out[15] = 1;
+    return out;
+  }
+  function mat4Multiply(a, b, out = new Float32Array(16)) {
+    const r = out === a || out === b ? new Float32Array(16) : out;
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      r[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3; r[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      r[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3; r[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    if (r !== out) out.set(r); return out;
+  }
+  function projectToScreen(pt, vp, w, h) {
+    const x = vp[0] * pt.x + vp[4] * pt.y + vp[8] * pt.z + vp[12], y = vp[1] * pt.x + vp[5] * pt.y + vp[9] * pt.z + vp[13];
+    const z = vp[2] * pt.x + vp[6] * pt.y + vp[10] * pt.z + vp[14], ww = vp[3] * pt.x + vp[7] * pt.y + vp[11] * pt.z + vp[15];
+    if (ww <= 0.05) return null;
+    const nx = x / ww, ny = y / ww, nz = z / ww;
+    return { x: (nx * 0.5 + 0.5) * w, y: (0.5 - ny * 0.5) * h, inView: nx >= -1.05 && nx <= 1.05 && ny >= -1.05 && ny <= 1.05 && nz <= 1 };
+  }
+  function rayIntersectAABB(o, d, b, maxD = 500) {
+    let tmin = 0.001, tmax = maxD;
+    for (const [oi, di, lo, hi] of [[o.x, d.x, b.minX, b.maxX], [o.y, d.y, b.minY, b.maxY], [o.z, d.z, b.minZ, b.maxZ]]) {
+      if (Math.abs(di) < 1e-7) { if (oi < lo || oi > hi) return null; }
+      else {
+        const inv = 1 / di; let t1 = (lo - oi) * inv, t2 = (hi - oi) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) return null;
+      }
+    }
+    return tmin;
+  }
+
+  class SoundEngine {
+    constructor() { this.ctx = null; this.muted = false; this.noiseBuffer = null; this.droneOsc = null; this.droneGain = null; }
+    init() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this.ctx = new AC(); this.noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    setMuted(m) { this.muted = m; if (this.droneGain && this.ctx) this.droneGain.gain.setTargetAtTime(m ? 0 : 0.04, this.ctx.currentTime, 0.05); }
+    updateDroneHum(active, sr = 0, boost = false) {
+      if (!this.ctx) return;
+      if (!active || this.muted) { if (this.droneGain) this.droneGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); return; }
+      if (!this.droneOsc) {
+        const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+        o1.type = 'sawtooth'; o2.type = 'triangle'; f.type = 'bandpass'; f.Q.value = 1.8; g.gain.value = 0;
+        o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.ctx.destination); o1.start(); o2.start();
+        this.droneOsc = o1; this.droneOsc2 = o2; this.droneFilter = f; this.droneGain = g;
+      }
+      const now = this.ctx.currentTime, base = 92 + sr * 75 + (boost ? 60 : 0);
+      this.droneOsc.frequency.setTargetAtTime(base, now, 0.06); this.droneOsc2.frequency.setTargetAtTime(base * 1.505, now, 0.06);
+      this.droneFilter.frequency.setTargetAtTime(220 + sr * 340 + (boost ? 320 : 0), now, 0.06);
+      this.droneGain.gain.setTargetAtTime(boost ? 0.065 : 0.036, now, 0.08);
+    }
+    playShot(id, vol = 0.25) {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime, n = this.ctx.createBufferSource(); n.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(), o = this.ctx.createOscillator(), og = this.ctx.createGain();
+      if (id === 'sniper') {
+        f.type = 'lowpass'; f.frequency.setValueAtTime(2400, now); f.frequency.exponentialRampToValueAtTime(180, now + 0.28);
+        g.gain.setValueAtTime(vol * 1.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(180, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.24);
+        og.gain.setValueAtTime(vol * 0.9, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      } else if (id === 'shotgun') {
+        f.type = 'lowpass'; f.frequency.setValueAtTime(1700, now); f.frequency.exponentialRampToValueAtTime(140, now + 0.25);
+        g.gain.setValueAtTime(vol * 1.3, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        o.type = 'triangle'; o.frequency.setValueAtTime(130, now); o.frequency.exponentialRampToValueAtTime(35, now + 0.2);
+        og.gain.setValueAtTime(vol * 0.9, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      } else if (id === 'drone_cannon') {
+        f.type = 'bandpass'; f.frequency.setValueAtTime(2200, now); f.Q.value = 1.4;
+        g.gain.setValueAtTime(vol * 0.55, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(520, now); o.frequency.exponentialRampToValueAtTime(120, now + 0.085);
+        og.gain.setValueAtTime(vol * 0.45, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      } else {
+        f.type = 'bandpass'; f.frequency.setValueAtTime(id === 'smg' ? 1600 : 1200, now); f.Q.value = 0.75;
+        g.gain.setValueAtTime(vol * (id === 'smg' ? 0.72 : 0.95), now); g.gain.exponentialRampToValueAtTime(0.001, now + (id === 'smg' ? 0.085 : 0.13));
+        o.type = id === 'smg' ? 'square' : 'triangle'; o.frequency.setValueAtTime(id === 'smg' ? 340 : 240, now); o.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+        og.gain.setValueAtTime(vol * 0.5, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      }
+      n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(now); n.stop(now + 0.35);
+      o.connect(og); og.connect(this.ctx.destination); o.start(now); o.stop(now + 0.3);
+    }
+    playHit(hs = false) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = hs ? 'triangle' : 'sine'; o.frequency.setValueAtTime(hs ? 1580 : 920, now); o.frequency.exponentialRampToValueAtTime(hs ? 2150 : 620, now + 0.065);
+      g.gain.setValueAtTime(hs ? 0.22 : 0.15, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.085);
+    }
+    playKill() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [660, 990, 1320].forEach((freq, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = now + i * 0.055;
+        o.type = 'triangle'; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.15);
+      });
+    }
+    playMissileLaunch() {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime, n = this.ctx.createBufferSource(); n.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(800, now); f.frequency.exponentialRampToValueAtTime(2400, now + 0.35);
+      g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(now); n.stop(now + 0.45);
+    }
+    playExplosion(vol = 0.32) {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime, n = this.ctx.createBufferSource(); n.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      f.type = 'lowpass'; f.frequency.setValueAtTime(620, now); f.frequency.exponentialRampToValueAtTime(55, now + 0.55);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(now); n.stop(now + 0.62);
+    }
+    playEMP() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(980, now); o.frequency.exponentialRampToValueAtTime(75, now + 0.45);
+      g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.5);
+    }
+    playLockBeep(lk = false) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(lk ? 1760 : 1120, now);
+      g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + (lk ? 0.08 : 0.045));
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.09);
+    }
+    playReload() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [320, 480].forEach((f, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = now + i * 0.14;
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.07);
+      });
+    }
+    playSlide() {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime, n = this.ctx.createBufferSource(); n.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(750, now); f.frequency.exponentialRampToValueAtTime(320, now + 0.22);
+      g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(now); n.stop(now + 0.25);
+    }
+    playRingPickup() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [523, 784, 1046].forEach((f, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = now + i * 0.04;
+        o.type = 'sine'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.13);
+      });
+    }
+  }
+
+  // ===== WEAPONS & MODULAR DRONE GARAGE =====
+  const INFANTRY_WEAPONS = {
+    ar: { id: 'ar', name: '突击步枪 MK-4', short: 'AR', className: '突击手 Triggerman', maxHp: 100, speedMult: 1.0, damage: 25, headMult: 1.9, fireRate: 0.095, auto: true, magSize: 30, reloadTime: 1.35, spread: 0.011, adsSpread: 0.003, adsFov: 58, pellets: 1, recoil: 0.016, range: 180, color: [0.22, 0.26, 0.32], accent: [0.18, 0.72, 0.92], barrelLen: 0.72, bodyLen: 0.48, scope: false },
+    sniper: { id: 'sniper', name: '栓动狙击 L96', short: 'SNIPER', className: '狙击手 Hunter', maxHp: 75, speedMult: 1.04, damage: 88, headMult: 2.0, fireRate: 0.95, auto: false, magSize: 4, reloadTime: 1.75, spread: 0.032, adsSpread: 0.0004, adsFov: 28, pellets: 1, recoil: 0.055, range: 260, color: [0.20, 0.24, 0.22], accent: [0.95, 0.65, 0.15], barrelLen: 0.96, bodyLen: 0.56, scope: true },
+    smg: { id: 'smg', name: '冲锋枪 VEC-9', short: 'SMG', className: '突袭者 Run N Gun', maxHp: 100, speedMult: 1.14, damage: 17, headMult: 1.75, fireRate: 0.068, auto: true, magSize: 36, reloadTime: 1.15, spread: 0.022, adsSpread: 0.008, adsFov: 64, pellets: 1, recoil: 0.011, range: 120, color: [0.25, 0.27, 0.30], accent: [0.20, 0.85, 0.55], barrelLen: 0.50, bodyLen: 0.40, scope: false },
+    shotgun: { id: 'shotgun', name: '战术霰弹 SG-8', short: 'SHOTGUN', className: '破门手 Vince', maxHp: 110, speedMult: 1.02, damage: 18, headMult: 1.5, fireRate: 0.68, auto: false, magSize: 2, reloadTime: 1.25, spread: 0.068, adsSpread: 0.045, adsFov: 66, pellets: 8, recoil: 0.048, jumpImpulse: 4.2, range: 48, color: [0.30, 0.24, 0.20], accent: [0.94, 0.34, 0.22], barrelLen: 0.68, bodyLen: 0.46, scope: false },
+  };
+  const WEAPON_ORDER = ['ar', 'sniper', 'smg', 'shotgun'];
+  const DRONE_FRAMES = {
+    viper: { id: 'viper', name: '毒蛇竞速架', maxHp: 95, maxSpeed: 34, boostSpeed: 54, accel: 86, scale: 0.88, bodyW: 0.68, bodyL: 1.12, armDist: 0.78, statSpeed: 96, statArmor: 54, statAgility: 95 },
+    hornet: { id: 'hornet', name: '大黄蜂均衡架', maxHp: 125, maxSpeed: 28, boostSpeed: 46, accel: 68, scale: 1.0, bodyW: 0.82, bodyL: 1.05, armDist: 0.84, statSpeed: 76, statArmor: 74, statAgility: 78 },
+    titan: { id: 'titan', name: '泰坦重装炮艇', maxHp: 175, maxSpeed: 23, boostSpeed: 38, accel: 54, scale: 1.22, bodyW: 1.04, bodyL: 1.18, armDist: 0.96, statSpeed: 58, statArmor: 98, statAgility: 60 },
+  };
+  const DRONE_PRIMARIES = {
+    pulse: { id: 'pulse', name: '双联脉冲机炮', short: '脉冲机炮', damage: 19, rate: 0.085, heatPerShot: 6.2, spread: 0.012, tracerCol: [0.2, 0.92, 1], tracerThick: 0.042, tracerLife: 0.12, sound: 'drone_cannon', statFire: 76 },
+    gatling: { id: 'gatling', name: '超频火神机枪', short: '火神机枪', damage: 12, rate: 0.048, heatPerShot: 4.5, spread: 0.026, tracerCol: [1, 0.72, 0.18], tracerThick: 0.032, tracerLife: 0.09, sound: 'smg', statFire: 90 },
+    railgun: { id: 'railgun', name: '空战轨道狙击炮', short: '轨道炮', damage: 68, rate: 0.56, heatPerShot: 24, spread: 0.002, tracerCol: [0.55, 0.85, 1], tracerThick: 0.085, tracerLife: 0.28, sound: 'sniper', statFire: 95 },
+  };
+  const DRONE_ORDNANCES = {
+    homing: { id: 'homing', name: '追踪微型导弹', short: '追踪导弹', maxAmmo: 2, recharge: 4.4, speed: 56, damage: 76, radius: 7.5, homing: true, stun: 0, color: [1, 0.58, 0.16] },
+    swarm: { id: 'swarm', name: '蜂群高速火箭巢', short: '蜂群火箭', maxAmmo: 4, recharge: 2.4, speed: 72, damage: 44, radius: 6.2, homing: false, stun: 0, color: [1, 0.82, 0.25] },
+    shockbomb: { id: 'shockbomb', name: '高频电弧震爆弹', short: '电弧震爆', maxAmmo: 2, recharge: 5.5, speed: 48, damage: 56, radius: 11, homing: true, stun: 2.2, color: [0.22, 0.92, 1] },
+  };
+  const DRONE_CORES = {
+    emp: { id: 'emp', name: 'EMP 电磁脉冲', cooldown: 8.0, radius: 16, damage: 42 },
+    overdrive: { id: 'overdrive', name: '量子过载引擎', cooldown: 11.0, duration: 5.0 },
+    nanorepair: { id: 'nanorepair', name: '纳米修复护盾', cooldown: 10.5, heal: 55, duration: 3.5 },
+  };
+  const DRONE_PAINTS = {
+    cobalt: { id: 'cobalt', body: [0.17, 0.21, 0.27], accent: [0.16, 0.88, 0.98], hex: '#22d3ee' },
+    blaze: { id: 'blaze', body: [0.20, 0.18, 0.18], accent: [0.98, 0.48, 0.14], hex: '#fb923c' },
+    emerald: { id: 'emerald', body: [0.15, 0.22, 0.20], accent: [0.16, 0.92, 0.56], hex: '#34d399' },
+    gold: { id: 'gold', body: [0.24, 0.22, 0.17], accent: [0.98, 0.80, 0.22], hex: '#fbbf24' },
+  };
+  const DEFAULT_DRONE_LOADOUT = { frame: 'hornet', primary: 'pulse', ordnance: 'homing', core: 'emp', paint: 'cobalt' };
+  const computeDroneConfig = (l = DEFAULT_DRONE_LOADOUT) => ({
+    frame: DRONE_FRAMES[l.frame] || DRONE_FRAMES.hornet, primary: DRONE_PRIMARIES[l.primary] || DRONE_PRIMARIES.pulse,
+    ordnance: DRONE_ORDNANCES[l.ordnance] || DRONE_ORDNANCES.homing, core: DRONE_CORES[l.core] || DRONE_CORES.emp,
+    paint: DRONE_PAINTS[l.paint] || DRONE_PAINTS.cobalt, drag: 3.4, acroDrag: 1.35,
+  });
+  const DRONE_SPECS = {
+    scout: { label: '侦察机', hp: 65, speed: 17, radius: 1.05, fireRate: 0.55, damage: 8, score: 100, color: [0.92, 0.28, 0.22] },
+    gunship: { label: '重型武装机', hp: 135, speed: 11, radius: 1.45, fireRate: 0.42, damage: 13, score: 180, color: [0.96, 0.58, 0.14] },
+    interceptor: { label: '自爆穿越机', hp: 45, speed: 24, radius: 0.9, fireRate: 99, damage: 34, score: 140, color: [0.98, 0.18, 0.42] },
+  };
+
+  // ===== NETWORK MANAGER (WS + WebRTC P2P + Local BroadcastChannel) =====
+  class NetworkManager {
+    constructor(cb) {
+      this.cb = cb || {}; this.transport = 'offline'; this.connected = false;
+      this.localId = `p_${Math.random().toString(36).slice(2, 8)}`; this.playerName = 'ACE-01'; this.roomId = 'ROOM-1';
+      this.pingMs = 0; this.ws = null; this.bc = null; this.pc = null; this.dc = null;
+      this.peers = new Map(); this._pingTimer = null;
+    }
+    setProfile(n, r) { this.playerName = (n || 'ACE-01').trim().slice(0, 14) || 'ACE-01'; this.roomId = (r || 'ROOM-1').trim().toUpperCase().slice(0, 20) || 'ROOM-1'; }
+    disconnect() {
+      if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
+      if (this.ws) { try { this.ws.close(); } catch {} this.ws = null; }
+      if (this.bc) { try { this.bc.postMessage({ type: 'peer_leave', id: this.localId }); this.bc.close(); } catch {} this.bc = null; }
+      if (this.dc) { try { this.dc.close(); } catch {} this.dc = null; }
+      if (this.pc) { try { this.pc.close(); } catch {} this.pc = null; }
+      this.peers.clear(); this.connected = false; this.transport = 'offline'; this.pingMs = 0;
+      this._st('离线单机模式');
+    }
+    connectWebSocket(url) {
+      this.disconnect(); this.transport = 'ws'; this._st(`正在连接 ${url} ...`);
+      try {
+        const ws = new WebSocket(url); this.ws = ws;
+        ws.onopen = () => {
+          this.connected = true; ws.send(JSON.stringify({ type: 'join', room: this.roomId, name: this.playerName }));
+          this._st(`WebSocket 已连接 · 房间 ${this.roomId}`);
+          this._pingTimer = setInterval(() => { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ type: 'ping', t: performance.now() })); }, 2500);
+        };
+        ws.onmessage = (e) => { try { this._in(JSON.parse(e.data)); } catch {} };
+        ws.onerror = () => this._st('WebSocket 连接失败（请确认服务端已启动）', true);
+        ws.onclose = () => { if (this.transport === 'ws') { this.connected = false; this.peers.clear(); this._st('WebSocket 已断开', true); } };
+      } catch (err) { this._st(`无法创建 WebSocket: ${err.message}`, true); }
+    }
+    connectLocalChannel() {
+      this.disconnect();
+      if (typeof BroadcastChannel === 'undefined') { this._st('当前环境不支持 BroadcastChannel', true); return; }
+      this.transport = 'local'; this.connected = true;
+      this.bc = new BroadcastChannel(`voxel_strike_room_${this.roomId}`);
+      this.bc.onmessage = (e) => { if (e.data && e.data.from !== this.localId) this._in(e.data); };
+      this.bc.postMessage({ type: 'peer_join', id: this.localId, from: this.localId, name: this.playerName });
+      this._st(`同浏览器多标签联机已开启 · 房间 ${this.roomId}（新开标签页点击同按钮即刻互打）`);
+    }
+    _createPC() {
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') { this.connected = false; this.peers.clear(); this._st('WebRTC P2P 已断开', true); } };
+      return pc;
+    }
+    _bindDC(dc) {
+      this.dc = dc;
+      dc.onopen = () => { this.connected = true; this.transport = 'webrtc'; this.send({ type: 'peer_join', id: this.localId, name: this.playerName }); this._st('WebRTC P2P 直连成功！低延迟对战就绪'); };
+      dc.onmessage = (e) => { try { this._in(JSON.parse(e.data)); } catch {} };
+      dc.onclose = () => { this.connected = false; this.peers.clear(); this._st('WebRTC 通道已关闭', true); };
+    }
+    _waitIce(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2400); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }; }); }
+    async createWebRTCOffer() {
+      this.disconnect(); this.transport = 'webrtc'; this.pc = this._createPC();
+      this._bindDC(this.pc.createDataChannel('voxel-strike', { ordered: false, maxRetransmits: 0 }));
+      await this.pc.setLocalDescription(await this.pc.createOffer()); await this._waitIce(this.pc);
+      this._st('已生成 P2P 邀请码，发给好友后粘贴对方应答码即可直连');
+      return btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
+    }
+    async acceptWebRTCOffer(code) {
+      this.disconnect(); this.transport = 'webrtc'; this.pc = this._createPC();
+      this.pc.ondatachannel = (e) => this._bindDC(e.channel);
+      await this.pc.setRemoteDescription(JSON.parse(decodeURIComponent(escape(atob(code.trim())))));
+      await this.pc.setLocalDescription(await this.pc.createAnswer()); await this._waitIce(this.pc);
+      this._st('已生成应答码，发回房主粘贴即可完成 P2P 直连');
+      return btoa(unescape(encodeURIComponent(JSON.stringify(this.pc.localDescription))));
+    }
+    async completeWebRTCAnswer(code) {
+      if (!this.pc) throw new Error('请先创建 P2P 邀请码');
+      await this.pc.setRemoteDescription(JSON.parse(decodeURIComponent(escape(atob(code.trim())))));
+      this._st('正在建立 WebRTC P2P 通道...');
+    }
+    send(msg) {
+      if (!this.connected) return;
+      const pkt = { ...msg, from: this.localId, fromName: this.playerName };
+      if (this.transport === 'ws' && this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(pkt));
+      else if (this.transport === 'local' && this.bc) this.bc.postMessage(pkt);
+      else if (this.transport === 'webrtc' && this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify(pkt));
+    }
+    sendState(state) { this.send({ type: 'state', id: this.localId, name: this.playerName, state }); }
+    pruneStalePeers(now) { for (const [id, p] of this.peers.entries()) if (now - p.lastSeen > 6000) { this.peers.delete(id); this.cb.onPeerChange?.(); } }
+    _in(m) {
+      const now = performance.now();
+      if (m.type === 'welcome') {
+        this.localId = m.id;
+        for (const p of (m.peers || [])) this.peers.set(p.id, { id: p.id, name: p.name, state: p.state, smooth: null, lastSeen: now, kills: 0, deaths: 0, score: 0 });
+        this.cb.onPeerChange?.();
+      } else if (m.type === 'pong') this.pingMs = Math.round(now - m.t);
+      else if (m.type === 'peer_join' || m.type === 'peer_hello') {
+        const id = m.id || m.from; if (!id || id === this.localId) return;
+        if (!this.peers.has(id)) {
+          this.peers.set(id, { id, name: m.name || 'PILOT', state: null, smooth: null, lastSeen: now, kills: 0, deaths: 0, score: 0 });
+          if (m.type === 'peer_join' && this.transport !== 'ws') this.send({ type: 'peer_hello', id: this.localId, name: this.playerName });
+          this.cb.onPeerChange?.();
+        }
+      } else if (m.type === 'peer_leave') { if (this.peers.delete(m.id || m.from)) this.cb.onPeerChange?.(); }
+      else if (m.type === 'state') {
+        const id = m.id || m.from; if (!id || id === this.localId) return;
+        let peer = this.peers.get(id);
+        if (!peer) { peer = { id, name: m.name || 'PILOT', state: m.state, smooth: { ...m.state }, lastSeen: now, kills: 0, deaths: 0, score: 0 }; this.peers.set(id, peer); this.cb.onPeerChange?.(); }
+        else { peer.name = m.name || peer.name; peer.state = m.state; if (!peer.smooth) peer.smooth = { ...m.state }; peer.lastSeen = now; }
+      } else if (['shoot', 'hit', 'kill', 'emp', 'missile'].includes(m.type)) this.cb.onEvent?.(m);
+    }
+    _st(t, e = false) { this.cb.onStatus?.(t, e); }
+  }
+
+  // ===== 4 MAPS (Sandstorm, Skyline, Cargo Dock, Canyon Base) =====
+  const TEX = { SOLID: 0, CONCRETE: 1, SANDSTONE: 2, CRATE: 3, TILE: 4, METAL: 5, HAZARD: 6, GLASS: 7 };
+  const makeBox = (cx, by, cz, w, h, d, color, tex = TEX.CONCRETE, emissive = 0, collidable = true) => ({
+    x: cx, y: by + h * 0.5, z: cz, w, h, d, minX: cx - w * 0.5, maxX: cx + w * 0.5, minY: by, maxY: by + h, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, color, tex, emissive, collidable,
+  });
+  function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color, tex) {
+    const sh = totalH / steps, sl = totalLen / steps;
+    for (let i = 0; i < steps; i++) {
+      let cx = x0, cz = z0, w = width, d = sl;
+      if (dir === '+z') cz = z0 + sl * (i + 0.5); else if (dir === '-z') cz = z0 - sl * (i + 0.5);
+      else if (dir === '+x') { cx = x0 + sl * (i + 0.5); w = sl; d = width; } else if (dir === '-x') { cx = x0 - sl * (i + 0.5); w = sl; d = width; }
+      boxes.push(makeBox(cx, y0, cz, w, sh * (i + 1), d, color, tex));
+    }
+  }
+  function buildMap(mapId) {
+    const boxes = [], jumpPads = [], boostRings = [], halfSize = 52;
+    if (mapId === 'skyline') {
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.36, 0.4, 0.46], TEX.TILE));
+      [[0, -halfSize, halfSize * 2, 2.5], [0, halfSize, halfSize * 2, 2.5], [-halfSize, 0, 2.5, halfSize * 2], [halfSize, 0, 2.5, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 12, d, [0.46, 0.52, 0.58], TEX.CONCRETE)));
+      boxes.push(makeBox(0, 0, 0, 18, 3.6, 18, [0.42, 0.47, 0.54], TEX.METAL));
+      boxes.push(makeBox(0, 3.6, 0, 12, 0.14, 12, [0.95, 0.78, 0.2], TEX.HAZARD, 0.08, false));
+      boxes.push(makeBox(0, 3.65, 0, 10.6, 0.14, 10.6, [0.24, 0.28, 0.34], TEX.METAL, 0, false));
+      [[-7, -7], [7, -7], [-7, 7], [7, 7]].forEach(([px, pz]) => boxes.push(makeBox(px, 3.6, pz, 2.4, 22, 2.4, [0.78, 0.84, 0.9], TEX.CONCRETE)));
+      [[0, -7, 16.4, 2.4], [0, 7, 16.4, 2.4], [-7, 0, 2.4, 11.6], [7, 0, 2.4, 11.6]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 23.6, z, w, 2.2, d, [0.22, 0.76, 0.92], TEX.GLASS, 0.25)));
+      addStairs(boxes, 0, 0, 15.4, 4.4, 3.6, 6.4, '-z', 8, [0.55, 0.6, 0.66], TEX.METAL); addStairs(boxes, 0, 0, -15.4, 4.4, 3.6, 6.4, '+z', 8, [0.55, 0.6, 0.66], TEX.METAL);
+      addStairs(boxes, 15.4, 0, 0, 4.4, 3.6, 6.4, '-x', 8, [0.55, 0.6, 0.66], TEX.METAL); addStairs(boxes, -15.4, 0, 0, 4.4, 3.6, 6.4, '+x', 8, [0.55, 0.6, 0.66], TEX.METAL);
+      [[-28, -28], [28, -28], [-28, 28], [28, 28]].forEach(([cx, cz], i) => {
+        const h = i % 2 === 0 ? 11 : 15;
+        boxes.push(makeBox(cx, 0, cz, 16, h, 16, [0.62, 0.68, 0.74], TEX.CONCRETE));
+        boxes.push(makeBox(cx, 3, cz, 16.3, h - 5, 10, [0.3, 0.66, 0.86], TEX.GLASS, 0.12, false));
+        boxes.push(makeBox(cx, 3, cz, 10, h - 5, 16.3, [0.3, 0.66, 0.86], TEX.GLASS, 0.12, false));
+        if (i % 2 === 1) { boxes.push(makeBox(cx, h, cz, 1.2, 13, 1.2, [0.85, 0.32, 0.24], TEX.METAL)); boxes.push(makeBox(cx, h + 13, cz, 1.6, 1.2, 1.6, [1, 0.28, 0.2], TEX.SOLID, 0.85)); }
+      });
+      [[0, -28, 40, 4.4], [0, 28, 40, 4.4], [-28, 0, 4.4, 40], [28, 0, 4.4, 40]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 10.2, z, w, 1, d, [0.45, 0.52, 0.6], TEX.METAL)));
+      [[-16, 0, -14, 3.2, 2.6, 3.2], [16, 0, 14, 3.2, 2.6, 3.2], [-16, 0, 14, 3.2, 2.6, 3.2], [16, 0, -14, 3.2, 2.6, 3.2], [-22, 0, -4, 2.4, 2.2, 5], [22, 0, 4, 2.4, 2.2, 5], [0, 0, -20, 6, 2.4, 2.2], [0, 0, 20, 6, 2.4, 2.2]].forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.78, 0.58, 0.36], TEX.CRATE)));
+      [{ x: -16, y: 0, z: -28, power: 19.5 }, { x: 16, y: 0, z: 28, power: 19.5 }, { x: -28, y: 0, z: 16, power: 19.5 }, { x: 28, y: 0, z: -16, power: 19.5 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.6, 0.3, 3.6, [0.16, 0.86, 0.96], TEX.HAZARD, 0.55, false)); });
+      boostRings.push({ x: 0, y: 14, z: 0, radius: 4.5, cooldown: 0 }, { x: 0, y: 17, z: -28, radius: 4.2, cooldown: 0 }, { x: 0, y: 17, z: 28, radius: 4.2, cooldown: 0 }, { x: -28, y: 17, z: 0, radius: 4.2, cooldown: 0 }, { x: 28, y: 17, z: 0, radius: 4.2, cooldown: 0 });
+      return { id: 'skyline', name: '天际枢纽 Skyline', halfSize, ceiling: 46, skyTop: [0.22, 0.48, 0.82], skyHorizon: [0.72, 0.85, 0.96], fogColor: [0.68, 0.8, 0.92], fogNear: 55, fogFar: 185, sunDir: [0.52, 0.78, 0.34], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 16, z: 38, yaw: -0.78 }, { x: 38, y: 14, z: -38, yaw: -2.35 }, { x: -38, y: 16, z: 38, yaw: 0.78 }, { x: 0, y: 20, z: -40, yaw: 3.14 }, { x: 0, y: 20, z: 40, yaw: 0 }] };
+    }
+    if (mapId === 'cargo') {
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.34, 0.38, 0.42], TEX.TILE));
+      [[0, -halfSize, halfSize * 2, 2.5], [0, halfSize, halfSize * 2, 2.5], [-halfSize, 0, 2.5, halfSize * 2], [halfSize, 0, 2.5, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 9, d, [0.42, 0.47, 0.53], TEX.CONCRETE)));
+      const R = [0.78, 0.24, 0.2], B = [0.18, 0.44, 0.72], A = [0.84, 0.58, 0.16], T = [0.16, 0.58, 0.54], O = [0.38, 0.48, 0.32];
+      [[0, 0, -6.5, 11, 3.6, 4.2, R], [0, 0, 6.5, 11, 3.6, 4.2, B], [-9, 0, 0, 4.2, 3.6, 11, A], [9, 0, 0, 4.2, 3.6, 11, T], [0, 3.6, -6.5, 11, 3.6, 4.2, A], [9, 3.6, 0, 4.2, 3.6, 11, R], [-24, 0, -22, 12, 3.6, 4.4, B], [-24, 3.6, -22, 12, 3.6, 4.4, O], [24, 0, 22, 12, 3.6, 4.4, R], [24, 3.6, 22, 12, 3.6, 4.4, A], [-24, 0, 22, 4.4, 3.6, 12, T], [-24, 3.6, 22, 4.4, 3.6, 12, B], [24, 0, -22, 4.4, 3.6, 12, O], [24, 3.6, -22, 4.4, 3.6, 12, R], [-34, 0, 0, 4.4, 3.6, 14, A], [34, 0, 0, 4.4, 3.6, 14, B], [0, 0, -28, 14, 3.6, 4.4, T], [0, 0, 28, 14, 3.6, 4.4, R]].forEach(([x, y, z, w, h, d, c]) => boxes.push(makeBox(x, y, z, w, h, d, c, TEX.METAL)));
+      addStairs(boxes, -15.5, 0, 0, 3.8, 3.6, 4.4, '+x', 8, [0.52, 0.56, 0.6], TEX.METAL); addStairs(boxes, 0, 0, 13, 3.8, 3.6, 4.4, '-z', 8, [0.52, 0.56, 0.6], TEX.METAL);
+      [-16, 16].forEach((cz) => { boxes.push(makeBox(-42, 0, cz, 3.2, 22, 3.2, [0.92, 0.72, 0.16], TEX.HAZARD)); boxes.push(makeBox(42, 0, cz, 3.2, 22, 3.2, [0.92, 0.72, 0.16], TEX.HAZARD)); boxes.push(makeBox(0, 19.5, cz, 87, 2.4, 3, [0.94, 0.74, 0.18], TEX.METAL)); boxes.push(makeBox(cz * 0.6, 15.5, cz, 4.5, 4, 4.2, [0.24, 0.3, 0.36], TEX.GLASS, 0.15)); });
+      [[-16, 0, -10], [16, 0, 10], [-16, 0, 10], [16, 0, -10]].forEach(([x, y, z]) => boxes.push(makeBox(x, y, z, 2.8, 2.2, 2.8, [0.78, 0.57, 0.34], TEX.CRATE)));
+      [{ x: 0, y: 0, z: 0, power: 16.5 }, { x: -24, y: 0, z: 0, power: 16.5 }, { x: 24, y: 0, z: 0, power: 16.5 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, [0.98, 0.76, 0.18], TEX.HAZARD, 0.45, false)); });
+      boostRings.push({ x: 0, y: 12.5, z: -16, radius: 4.3, cooldown: 0 }, { x: 0, y: 12.5, z: 16, radius: 4.3, cooldown: 0 }, { x: -24, y: 13.5, z: 0, radius: 4.2, cooldown: 0 }, { x: 24, y: 13.5, z: 0, radius: 4.2, cooldown: 0 }, { x: 0, y: 24, z: 0, radius: 4.8, cooldown: 0 });
+      return { id: 'cargo', name: '集装箱码头 Cargo Dock', halfSize, ceiling: 44, skyTop: [0.18, 0.42, 0.68], skyHorizon: [0.76, 0.84, 0.9], fogColor: [0.72, 0.8, 0.86], fogNear: 50, fogFar: 175, sunDir: [0.46, 0.8, -0.38], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -40, y: 0.2, z: -38, yaw: 2.35 }, { x: 40, y: 0.2, z: -38, yaw: -2.35 }, { x: -40, y: 0.2, z: 38, yaw: 0.78 }, { x: 40, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -40, yaw: 3.14 }, { x: 0, y: 0.2, z: 40, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -36, yaw: 2.35 }, { x: 38, y: 14, z: 36, yaw: -0.78 }, { x: 38, y: 15, z: -36, yaw: -2.35 }, { x: -38, y: 15, z: 36, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }] };
+    }
+    if (mapId === 'canyon') {
+      const RK = [0.74, 0.42, 0.28], RD = [0.58, 0.32, 0.22], BK = [0.46, 0.49, 0.52];
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.7, 0.46, 0.3], TEX.SANDSTONE));
+      [[0, -halfSize, halfSize * 2, 3], [0, halfSize, halfSize * 2, 3], [-halfSize, 0, 3, halfSize * 2], [halfSize, 0, 3, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 14, d, RK, TEX.SANDSTONE)));
+      boxes.push(makeBox(-30, 0, 0, 20, 7.2, 54, RK, TEX.SANDSTONE)); boxes.push(makeBox(30, 0, 0, 20, 7.2, 54, RK, TEX.SANDSTONE));
+      boxes.push(makeBox(-34, 7.2, -16, 10, 6, 10, RD, TEX.SANDSTONE)); boxes.push(makeBox(34, 7.2, 16, 10, 6, 10, RD, TEX.SANDSTONE));
+      boxes.push(makeBox(-30, 7.2, 18, 9, 4.2, 9, BK, TEX.CONCRETE)); boxes.push(makeBox(30, 7.2, -18, 9, 4.2, 9, BK, TEX.CONCRETE));
+      addStairs(boxes, -30, 0, 37, 5, 7.2, 10, '-z', 14, BK, TEX.CONCRETE); addStairs(boxes, 30, 0, -37, 5, 7.2, 10, '+z', 14, BK, TEX.CONCRETE);
+      boxes.push(makeBox(0, 6.4, -18, 40, 0.9, 4.8, [0.44, 0.48, 0.54], TEX.METAL)); boxes.push(makeBox(0, 6.4, 18, 40, 0.9, 4.8, [0.44, 0.48, 0.54], TEX.METAL));
+      boxes.push(makeBox(0, 0, 0, 10, 4.2, 10, BK, TEX.CONCRETE)); boxes.push(makeBox(0, 4.2, 0, 4.2, 16, 4.2, [0.54, 0.58, 0.62], TEX.METAL));
+      boxes.push(makeBox(0, 19.5, 0, 11, 5.2, 1.4, [0.92, 0.95, 0.98], TEX.GLASS, 0.35)); boxes.push(makeBox(0, 21.8, 0, 2.2, 2.2, 2.2, [1, 0.45, 0.16], TEX.SOLID, 0.95));
+      [[-10, 0, -10, 3.2, 2.4, 3.2], [10, 0, 10, 3.2, 2.4, 3.2], [-10, 0, 10, 3.2, 2.4, 3.2], [10, 0, -10, 3.2, 2.4, 3.2], [0, 0, -34, 9, 3, 3], [0, 0, 34, 9, 3, 3]].forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.76, 0.56, 0.34], TEX.CRATE)));
+      [{ x: -16, y: 0, z: 0, power: 18 }, { x: 16, y: 0, z: 0, power: 18 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.6, 0.28, 3.6, [1, 0.58, 0.18], TEX.HAZARD, 0.55, false)); });
+      boostRings.push({ x: 0, y: 12, z: -18, radius: 4.4, cooldown: 0 }, { x: 0, y: 12, z: 18, radius: 4.4, cooldown: 0 }, { x: 0, y: 3.4, z: -18, radius: 3.2, cooldown: 0 }, { x: 0, y: 3.4, z: 18, radius: 3.2, cooldown: 0 }, { x: -20, y: 15, z: 0, radius: 4.2, cooldown: 0 }, { x: 20, y: 15, z: 0, radius: 4.2, cooldown: 0 });
+      return { id: 'canyon', name: '峡谷雷达站 Canyon Base', halfSize, ceiling: 46, skyTop: [0.32, 0.36, 0.62], skyHorizon: [0.96, 0.66, 0.44], fogColor: [0.92, 0.66, 0.46], fogNear: 48, fogFar: 175, sunDir: [0.72, 0.46, 0.52], boxes, jumpPads, boostRings, infantrySpawns: [{ x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -14, y: 0.2, z: -36, yaw: 2.8 }, { x: 14, y: 0.2, z: 36, yaw: -0.3 }, { x: -30, y: 7.4, z: 0, yaw: 1.57 }, { x: 30, y: 7.4, z: 0, yaw: -1.57 }], droneSpawns: [{ x: 0, y: 14, z: -40, yaw: 3.14 }, { x: 0, y: 14, z: 40, yaw: 0 }, { x: -34, y: 16, z: -34, yaw: 2.35 }, { x: 34, y: 16, z: 34, yaw: -0.78 }] };
+    }
+    if (mapId === 'arctic') {
+      const SN = [0.88, 0.93, 0.98], IC = [0.64, 0.84, 0.96], LW = [0.86, 0.89, 0.93], RO = [0.94, 0.42, 0.14], ST = [0.34, 0.4, 0.48];
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, SN, TEX.TILE));
+      [[0, -halfSize, halfSize * 2, 3], [0, halfSize, halfSize * 2, 3], [-halfSize, 0, 3, halfSize * 2], [halfSize, 0, 3, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 13, d, IC, TEX.CONCRETE)));
+      boxes.push(makeBox(0, 0, 0, 14, 4.4, 14, LW, TEX.CONCRETE)); boxes.push(makeBox(0, 4.4, 0, 14.3, 1, 14.3, RO, TEX.SOLID, 0.12, false));
+      boxes.push(makeBox(0, 5.4, 0, 8.6, 4, 8.6, [0.36, 0.78, 0.96], TEX.GLASS, 0.25)); boxes.push(makeBox(0, 9.4, 0, 9.2, 0.9, 9.2, ST, TEX.METAL));
+      boxes.push(makeBox(0, 10.3, 0, 1.4, 11, 1.4, RO, TEX.METAL)); boxes.push(makeBox(0, 21.3, 0, 2.2, 1.4, 2.2, [0.22, 0.94, 1], TEX.SOLID, 0.95));
+      addStairs(boxes, -14.5, 0, 0, 4.2, 4.4, 7.5, '+x', 9, ST, TEX.METAL); addStairs(boxes, 14.5, 0, 0, 4.2, 4.4, 7.5, '-x', 9, ST, TEX.METAL);
+      [[-26, -24], [26, -24], [-26, 24], [26, 24]].forEach(([hx, hz], i) => {
+        boxes.push(makeBox(hx, 0, hz, 14, 5.6, 10, LW, TEX.CONCRETE)); boxes.push(makeBox(hx, 4.8, hz, 14.3, 0.9, 10.3, RO, TEX.SOLID, 0.1, false));
+        boxes.push(makeBox(hx, 2, hz, 14.2, 1.8, 5.5, [0.34, 0.76, 0.94], TEX.GLASS, 0.2, false));
+        if (i % 2 === 0) addStairs(boxes, hx, 0, hz + (hz < 0 ? 12.5 : -12.5), 3.8, 5.6, 7.5, hz < 0 ? '-z' : '+z', 11, ST, TEX.METAL);
+      });
+      boxes.push(makeBox(0, 5, -24, 38, 1, 3.8, ST, TEX.METAL)); boxes.push(makeBox(0, 5, 24, 38, 1, 3.8, ST, TEX.METAL));
+      [[-16, 0, -11, 4.4, 3.2, 4.4, IC, TEX.CONCRETE], [16, 0, 11, 4.4, 3.2, 4.4, IC, TEX.CONCRETE], [-16, 0, 11, 3.2, 2.4, 3.2, RO, TEX.CRATE], [16, 0, -11, 3.2, 2.4, 3.2, RO, TEX.CRATE], [0, 0, -36, 9, 3.4, 4, IC, TEX.CONCRETE], [0, 0, 36, 9, 3.4, 4, IC, TEX.CONCRETE], [-36, 0, 0, 5, 7.5, 12, IC, TEX.CONCRETE], [36, 0, 0, 5, 7.5, 12, IC, TEX.CONCRETE]].forEach(([x, y, z, w, h, d, c, t]) => boxes.push(makeBox(x, y, z, w, h, d, c, t)));
+      [{ x: 0, y: 0, z: -15, power: 16.5 }, { x: 0, y: 0, z: 15, power: 16.5 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, RO, TEX.HAZARD, 0.5, false)); });
+      boostRings.push({ x: 0, y: 15, z: -24, radius: 4.3, cooldown: 0 }, { x: 0, y: 15, z: 24, radius: 4.3, cooldown: 0 }, { x: -24, y: 13, z: 0, radius: 4.2, cooldown: 0 }, { x: 24, y: 13, z: 0, radius: 4.2, cooldown: 0 }, { x: 0, y: 24, z: 0, radius: 4.8, cooldown: 0 });
+      return { id: 'arctic', name: '极地科研站 Arctic', halfSize, ceiling: 45, skyTop: [0.34, 0.62, 0.9], skyHorizon: [0.88, 0.94, 0.99], fogColor: [0.86, 0.93, 0.98], fogNear: 48, fogFar: 170, sunDir: [0.48, 0.72, 0.5], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -42, y: 0.2, z: -40, yaw: 2.35 }, { x: 42, y: 0.2, z: -40, yaw: -2.35 }, { x: -42, y: 0.2, z: 40, yaw: 0.78 }, { x: 42, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: 44, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }] };
+    }
+    if (mapId === 'cyber') {
+      const AS = [0.16, 0.19, 0.25], TW = [0.22, 0.26, 0.34], CY = [0.14, 0.92, 0.98], AM = [1, 0.68, 0.16], CO = [0.98, 0.28, 0.38];
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, AS, TEX.TILE));
+      boxes.push(makeBox(0, 0, 0, 2.2, 0.08, halfSize * 1.9, CY, TEX.SOLID, 0.65, false)); boxes.push(makeBox(0, 0, 0, halfSize * 1.9, 0.08, 2.2, AM, TEX.SOLID, 0.55, false));
+      [[0, -halfSize, halfSize * 2, 2.5], [0, halfSize, halfSize * 2, 2.5], [-halfSize, 0, 2.5, halfSize * 2], [halfSize, 0, 2.5, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 16, d, TW, TEX.CONCRETE)));
+      [[-24, -24, 24, CY], [24, -24, 20, AM], [-24, 24, 20, CO], [24, 24, 26, CY]].forEach(([tx, tz, h, n]) => {
+        boxes.push(makeBox(tx, 0, tz, 18, h, 18, TW, TEX.CONCRETE));
+        boxes.push(makeBox(tx + (tx < 0 ? 9.2 : -9.2), 6, tz, 0.4, h - 9, 6.5, n, TEX.GLASS, 0.85, false));
+        boxes.push(makeBox(tx, 6, tz + (tz < 0 ? 9.2 : -9.2), 6.5, h - 9, 0.4, n, TEX.GLASS, 0.85, false));
+        boxes.push(makeBox(tx, h, tz, 18.4, 0.7, 18.4, n, TEX.SOLID, 0.9, false));
+      });
+      boxes.push(makeBox(0, 5.6, 0, 8, 1.2, 74, [0.28, 0.34, 0.42], TEX.METAL));
+      boxes.push(makeBox(-4.2, 6.8, 0, 0.5, 0.9, 74, CY, TEX.SOLID, 0.85)); boxes.push(makeBox(4.2, 6.8, 0, 0.5, 0.9, 74, CY, TEX.SOLID, 0.85));
+      [-22, 0, 22].forEach((pz) => boxes.push(makeBox(0, 0, pz, 3.6, 5.6, 3.6, TW, TEX.CONCRETE)));
+      addStairs(boxes, 0, 0, -45.5, 4.6, 5.6, 8.5, '+z', 11, [0.36, 0.42, 0.5], TEX.METAL); addStairs(boxes, 0, 0, 45.5, 4.6, 5.6, 8.5, '-z', 11, [0.36, 0.42, 0.5], TEX.METAL);
+      boxes.push(makeBox(0, 15.5, -24, 30, 1.4, 4.2, [0.26, 0.32, 0.4], TEX.METAL)); boxes.push(makeBox(0, 15.5, 24, 30, 1.4, 4.2, [0.26, 0.32, 0.4], TEX.METAL));
+      [[-12, 0, -10, 3.4, 2.6, 3.4, CO], [12, 0, 10, 3.4, 2.6, 3.4, CY], [-12, 0, 10, 3.4, 2.6, 3.4, AM], [12, 0, -10, 3.4, 2.6, 3.4, CO], [-36, 0, 0, 4.2, 3.2, 8, TW], [36, 0, 0, 4.2, 3.2, 8, TW]].forEach(([x, y, z, w, h, d, c]) => boxes.push(makeBox(x, y, z, w, h, d, c, TEX.GLASS, 0.28)));
+      [{ x: -12, y: 0, z: 0, power: 18.5 }, { x: 12, y: 0, z: 0, power: 18.5 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, CY, TEX.HAZARD, 0.7, false)); });
+      boostRings.push({ x: 0, y: 11.5, z: -24, radius: 4.3, cooldown: 0 }, { x: 0, y: 11.5, z: 24, radius: 4.3, cooldown: 0 }, { x: 0, y: 12.5, z: 0, radius: 4.5, cooldown: 0 }, { x: -24, y: 12, z: 0, radius: 4, cooldown: 0 }, { x: 24, y: 12, z: 0, radius: 4, cooldown: 0 });
+      return { id: 'cyber', name: '霓虹夜市 Cyber Alley', halfSize, ceiling: 48, skyTop: [0.05, 0.11, 0.2], skyHorizon: [0.12, 0.24, 0.36], fogColor: [0.1, 0.2, 0.3], fogNear: 44, fogFar: 165, sunDir: [0.35, 0.85, 0.4], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -42, y: 0.2, z: -42, yaw: 2.35 }, { x: 42, y: 0.2, z: -42, yaw: -2.35 }, { x: -42, y: 0.2, z: 42, yaw: 0.78 }, { x: 42, y: 0.2, z: 42, yaw: -0.78 }, { x: 0, y: 7, z: -32, yaw: 3.14 }, { x: 0, y: 7, z: 32, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }] };
+    }
+    if (mapId === 'temple') {
+      const MG = [0.28, 0.44, 0.26], ST = [0.56, 0.58, 0.5], SD = [0.42, 0.46, 0.38], GD = [0.94, 0.76, 0.22], JD = [0.18, 0.78, 0.56];
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, MG, TEX.TILE));
+      [[0, -halfSize, halfSize * 2, 3], [0, halfSize, halfSize * 2, 3], [-halfSize, 0, 3, halfSize * 2], [halfSize, 0, 3, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 12, d, SD, TEX.SANDSTONE)));
+      boxes.push(makeBox(0, 0, 0, 22, 2.8, 22, ST, TEX.SANDSTONE)); boxes.push(makeBox(0, 2.8, 0, 15, 2.8, 15, SD, TEX.SANDSTONE)); boxes.push(makeBox(0, 5.6, 0, 9, 2.8, 9, ST, TEX.SANDSTONE));
+      boxes.push(makeBox(0, 8.4, 0, 4.6, 0.9, 4.6, GD, TEX.SOLID, 0.35));
+      [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => boxes.push(makeBox(px, 9.3, pz, 0.9, 4.6, 0.9, ST, TEX.SANDSTONE)));
+      boxes.push(makeBox(0, 13.9, 0, 5.6, 1.1, 5.6, GD, TEX.SANDSTONE, 0.22)); boxes.push(makeBox(0, 10.6, 0, 1.6, 1.6, 1.6, JD, TEX.SOLID, 0.95));
+      addStairs(boxes, 0, 0, 18.5, 4.6, 8.4, 14, '-z', 16, ST, TEX.SANDSTONE); addStairs(boxes, 0, 0, -18.5, 4.6, 8.4, 14, '+z', 16, ST, TEX.SANDSTONE);
+      addStairs(boxes, 18.5, 0, 0, 4.6, 8.4, 14, '-x', 16, ST, TEX.SANDSTONE); addStairs(boxes, -18.5, 0, 0, 4.6, 8.4, 14, '+x', 16, ST, TEX.SANDSTONE);
+      [[-30, -30], [30, -30], [-30, 30], [30, 30]].forEach(([rx, rz]) => { boxes.push(makeBox(rx - 5, 0, rz, 3.2, 11, 3.2, SD, TEX.SANDSTONE)); boxes.push(makeBox(rx + 5, 0, rz, 3.2, 11, 3.2, SD, TEX.SANDSTONE)); boxes.push(makeBox(rx, 9.2, rz, 14, 2.2, 4, ST, TEX.SANDSTONE)); boxes.push(makeBox(rx, 11.4, rz, 10, 0.8, 3, GD, TEX.SOLID, 0.2, false)); });
+      [[-28, 0, -6], [28, 0, 6], [-28, 0, 6], [28, 0, -6], [-6, 0, -34], [6, 0, 34]].forEach(([tx, ty, tz]) => { boxes.push(makeBox(tx, ty, tz, 1.8, 8.5, 1.8, [0.42, 0.28, 0.16], TEX.CRATE)); boxes.push(makeBox(tx, 7.5, tz, 6.8, 3.4, 6.8, [0.18, 0.48, 0.22], TEX.CONCRETE)); boxes.push(makeBox(tx, 10.9, tz, 4.4, 2.2, 4.4, [0.24, 0.58, 0.26], TEX.CONCRETE)); });
+      [{ x: -16, y: 0, z: -16, power: 18 }, { x: 16, y: 0, z: 16, power: 18 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, JD, TEX.HAZARD, 0.55, false)); });
+      boostRings.push({ x: 0, y: 19, z: 0, radius: 4.8, cooldown: 0 }, { x: -30, y: 5.5, z: -30, radius: 3.6, cooldown: 0 }, { x: 30, y: 5.5, z: 30, radius: 3.6, cooldown: 0 }, { x: -30, y: 5.5, z: 30, radius: 3.6, cooldown: 0 }, { x: 30, y: 5.5, z: -30, radius: 3.6, cooldown: 0 });
+      return { id: 'temple', name: '丛林神庙 Jungle Temple', halfSize, ceiling: 46, skyTop: [0.22, 0.56, 0.62], skyHorizon: [0.76, 0.88, 0.78], fogColor: [0.7, 0.84, 0.74], fogNear: 46, fogFar: 170, sunDir: [0.55, 0.78, 0.3], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }] };
+    }
+    if (mapId === 'carrier') {
+      const DK = [0.26, 0.29, 0.34], HL = [0.42, 0.47, 0.54], JG = [0.52, 0.58, 0.64], ST = [0.96, 0.84, 0.24];
+      boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, DK, TEX.TILE));
+      for (let z = -42; z <= 42; z += 12) boxes.push(makeBox(-8, 0, z, 1.4, 0.08, 6.2, ST, TEX.SOLID, 0.25, false));
+      boxes.push(makeBox(-24, 0, 0, 1, 0.08, 96, [0.92, 0.94, 0.96], TEX.SOLID, 0.15, false)); boxes.push(makeBox(10, 0, 0, 1, 0.08, 96, [0.92, 0.94, 0.96], TEX.SOLID, 0.15, false));
+      [[0, -halfSize, halfSize * 2, 2], [0, halfSize, halfSize * 2, 2], [-halfSize, 0, 2, halfSize * 2], [halfSize, 0, 2, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 2.2, d, HL, TEX.METAL)));
+      boxes.push(makeBox(30, 0, 0, 14, 7, 32, HL, TEX.CONCRETE)); boxes.push(makeBox(30, 7, -2, 11, 7.5, 20, [0.48, 0.54, 0.6], TEX.METAL));
+      boxes.push(makeBox(24.3, 9.5, -2, 0.5, 3, 17, [0.22, 0.86, 0.98], TEX.GLASS, 0.55, false)); boxes.push(makeBox(30, 9.5, -12.2, 9.5, 3, 0.5, [0.22, 0.86, 0.98], TEX.GLASS, 0.55, false));
+      boxes.push(makeBox(30, 14.5, -4, 3.4, 12, 3.4, [0.36, 0.42, 0.48], TEX.METAL)); boxes.push(makeBox(30, 22, -4, 9, 1.6, 1.2, [0.92, 0.94, 0.96], TEX.SOLID, 0.3)); boxes.push(makeBox(30, 26.5, -4, 1.6, 1.6, 1.6, [1, 0.3, 0.2], TEX.SOLID, 0.95));
+      addStairs(boxes, 30, 0, 24.5, 4.4, 7, 8.5, '-z', 14, [0.38, 0.44, 0.5], TEX.METAL);
+      [[-28, -24], [-28, 22], [4, -30]].forEach(([jx, jz]) => {
+        boxes.push(makeBox(jx, 0.6, jz, 2.8, 1.8, 12.5, JG, TEX.METAL)); boxes.push(makeBox(jx, 1, jz + 1, 11.5, 0.7, 4.6, [0.46, 0.52, 0.58], TEX.METAL));
+        boxes.push(makeBox(jx, 2.4, jz - 2.2, 1.6, 1.1, 3.6, [0.24, 0.78, 0.96], TEX.GLASS, 0.35));
+        boxes.push(makeBox(jx - 1.2, 2.4, jz + 4.8, 0.5, 2.8, 2.6, [0.92, 0.34, 0.22], TEX.SOLID)); boxes.push(makeBox(jx + 1.2, 2.4, jz + 4.8, 0.5, 2.8, 2.6, [0.92, 0.34, 0.22], TEX.SOLID));
+      });
+      boxes.push(makeBox(-8, 0, -6, 10, 2.4, 1.6, ST, TEX.HAZARD)); boxes.push(makeBox(-8, 0, 10, 10, 2.4, 1.6, ST, TEX.HAZARD));
+      [[-14, 0, 2, 3.4, 2.2, 3.4], [6, 0, 16, 4.2, 2.4, 2.6], [10, 0, -4, 3.2, 2.6, 5.2], [-34, 0, 0, 4.8, 2.8, 4.8]].forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.78, 0.58, 0.34], TEX.CRATE)));
+      [{ x: -8, y: 0, z: -26, power: 19 }, { x: -8, y: 0, z: 26, power: 19 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 4, 0.28, 4, [0.22, 0.88, 0.98], TEX.HAZARD, 0.6, false)); });
+      boostRings.push({ x: -8, y: 10, z: -22, radius: 4.5, cooldown: 0 }, { x: -8, y: 10, z: 22, radius: 4.5, cooldown: 0 }, { x: -8, y: 16, z: 0, radius: 4.8, cooldown: 0 }, { x: 16, y: 14, z: -12, radius: 4.2, cooldown: 0 }, { x: 30, y: 21, z: 16, radius: 4.4, cooldown: 0 });
+      return { id: 'carrier', name: '航空母舰 Carrier Deck', halfSize, ceiling: 48, skyTop: [0.16, 0.46, 0.84], skyHorizon: [0.68, 0.86, 0.96], fogColor: [0.64, 0.82, 0.94], fogNear: 58, fogFar: 195, sunDir: [0.5, 0.82, -0.28], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -40, y: 0.2, z: -42, yaw: 2.35 }, { x: 16, y: 0.2, z: -42, yaw: -2.6 }, { x: -40, y: 0.2, z: 42, yaw: 0.78 }, { x: 16, y: 0.2, z: 42, yaw: -0.5 }, { x: 30, y: 7.2, z: 12, yaw: -1.57 }, { x: -8, y: 0.2, z: 42, yaw: 0 }], droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 20, y: 15, z: 38, yaw: -0.6 }, { x: 20, y: 15, z: -38, yaw: -2.4 }, { x: -38, y: 14, z: 38, yaw: 0.78 }] };
+    }
+    // SANDSTORM
+    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.78, 0.72, 0.6], TEX.TILE));
+    [[0, -halfSize, halfSize * 2, 2.5], [0, halfSize, halfSize * 2, 2.5], [-halfSize, 0, 2.5, halfSize * 2], [halfSize, 0, 2.5, halfSize * 2]].forEach(([x, z, w, d]) => boxes.push(makeBox(x, 0, z, w, 10, d, [0.84, 0.75, 0.58], TEX.SANDSTONE)));
+    boxes.push(makeBox(0, 0, 0, 7, 4.2, 7, [0.82, 0.74, 0.59], TEX.SANDSTONE)); boxes.push(makeBox(0, 4.2, 0, 4.6, 3, 4.6, [0.76, 0.56, 0.34], TEX.CRATE));
+    boxes.push(makeBox(-5.2, 0, 0, 3, 2.2, 3.2, [0.78, 0.58, 0.35], TEX.CRATE)); boxes.push(makeBox(5.2, 0, 0, 3, 2.2, 3.2, [0.78, 0.58, 0.35], TEX.CRATE));
+    [-22, 22].forEach((az) => { boxes.push(makeBox(-12, 0, az, 10, 6.2, 8, [0.86, 0.77, 0.6], TEX.SANDSTONE)); boxes.push(makeBox(12, 0, az, 10, 6.2, 8, [0.86, 0.77, 0.6], TEX.SANDSTONE)); boxes.push(makeBox(0, 4.6, az, 14, 1.6, 8, [0.74, 0.66, 0.52], TEX.CONCRETE)); });
+    addStairs(boxes, -26.5, 0, -22, 4.2, 6.2, 9.5, '+x', 12, [0.68, 0.64, 0.56], TEX.CONCRETE); addStairs(boxes, 26.5, 0, 22, 4.2, 6.2, 9.5, '-x', 12, [0.68, 0.64, 0.56], TEX.CONCRETE);
+    boxes.push(makeBox(-28, 0, 0, 11, 5.2, 22, [0.64, 0.67, 0.7], TEX.CONCRETE)); boxes.push(makeBox(-28, 5.2, -9, 11, 7.5, 4, [0.8, 0.72, 0.57], TEX.SANDSTONE)); addStairs(boxes, -28, 0, 19.2, 4.2, 5.2, 8.2, '-z', 10, [0.56, 0.6, 0.64], TEX.METAL);
+    boxes.push(makeBox(28, 0, 0, 11, 5.2, 22, [0.64, 0.67, 0.7], TEX.CONCRETE)); boxes.push(makeBox(28, 5.2, 9, 11, 7.5, 4, [0.8, 0.72, 0.57], TEX.SANDSTONE)); addStairs(boxes, 28, 0, -19.2, 4.2, 5.2, 8.2, '+z', 10, [0.56, 0.6, 0.64], TEX.METAL);
+    [[-14, 0, -8, 2.8, 2.3, 2.8, [0.78, 0.57, 0.34], TEX.CRATE], [14, 0, 8, 2.8, 2.3, 2.8, [0.78, 0.57, 0.34], TEX.CRATE], [-14, 0, 8, 4.2, 1.8, 1.6, [0.68, 0.66, 0.62], TEX.CONCRETE], [14, 0, -8, 4.2, 1.8, 1.6, [0.68, 0.66, 0.62], TEX.CONCRETE], [0, 0, -35, 8, 2.6, 2.4, [0.78, 0.57, 0.34], TEX.CRATE], [0, 0, 35, 8, 2.6, 2.4, [0.78, 0.57, 0.34], TEX.CRATE]].forEach(([x, y, z, w, h, d, c, t]) => boxes.push(makeBox(x, y, z, w, h, d, c, t)));
+    [{ x: -16, y: 0, z: 0, power: 15.5 }, { x: 16, y: 0, z: 0, power: 15.5 }].forEach((p) => { jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.2, 0.28, 3.2, [0.95, 0.74, 0.16], TEX.HAZARD, 0.45, false)); });
+    boostRings.push({ x: 0, y: 12, z: 0, radius: 4.4, cooldown: 0 }, { x: 0, y: 11, z: -22, radius: 4, cooldown: 0 }, { x: 0, y: 11, z: 22, radius: 4, cooldown: 0 }, { x: -28, y: 12, z: 0, radius: 4, cooldown: 0 }, { x: 28, y: 12, z: 0, radius: 4, cooldown: 0 });
+    return { id: 'sandstorm', name: '沙尘前哨 Sandstorm', halfSize, ceiling: 42, skyTop: [0.28, 0.58, 0.9], skyHorizon: [0.94, 0.87, 0.74], fogColor: [0.9, 0.84, 0.73], fogNear: 52, fogFar: 175, sunDir: [0.58, 0.76, 0.28], boxes, jumpPads, boostRings, infantrySpawns: [{ x: -38, y: 0.2, z: -38, yaw: 2.35 }, { x: 38, y: 0.2, z: -38, yaw: -2.35 }, { x: -38, y: 0.2, z: 38, yaw: 0.78 }, { x: 38, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }], droneSpawns: [{ x: -36, y: 11, z: -36, yaw: 2.35 }, { x: 36, y: 11, z: 36, yaw: -0.78 }, { x: 36, y: 11, z: -36, yaw: -2.35 }, { x: -36, y: 11, z: 36, yaw: 0.78 }] };
+  }
+
+  // ===== WEBGL1 VOXEL RENDERER =====
+  const VERT_SRC = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv; attribute vec4 aCol; attribute float aEmissive; uniform mat4 uViewProj; uniform vec3 uCamPos; varying vec3 vNorm; varying vec2 vUv; varying vec4 vCol; varying float vEmissive; varying float vDist; void main(){ gl_Position=uViewProj*vec4(aPos,1.0); vNorm=aNorm; vUv=aUv; vCol=aCol; vEmissive=aEmissive; vDist=length(aPos-uCamPos); }`;
+  const FRAG_SRC = `precision mediump float; uniform sampler2D uAtlas; uniform vec3 uSunDir; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uUseFog; varying vec3 vNorm; varying vec2 vUv; varying vec4 vCol; varying float vEmissive; varying float vDist; void main(){ vec4 tex=texture2D(uAtlas,vUv); vec3 n=normalize(vNorm); float ndl=max(dot(n,uSunDir),0.0); vec3 amb=mix(vec3(0.46,0.44,0.42),vec3(0.76,0.84,0.94),n.y*0.5+0.5); vec3 lit=mix(tex.rgb*vCol.rgb*(amb*0.62+vec3(1.0,0.96,0.88)*ndl*0.68)*(1.0-abs(n.x)*0.08-abs(n.z)*0.04),tex.rgb*vCol.rgb*1.18,clamp(vEmissive,0.0,1.0)); float ff=uUseFog*clamp((vDist-uFogNear)/max(uFogFar-uFogNear,1.0),0.0,1.0); gl_FragColor=vec4(mix(lit,uFogColor,ff*0.88),vCol.a*tex.a); }`;
+  const SKY_V = `attribute vec2 aPos; varying vec2 vS; void main(){ vS=aPos*0.5+0.5; gl_Position=vec4(aPos,0.999,1.0); }`;
+  const SKY_F = `precision mediump float; uniform vec3 uT; uniform vec3 uH; uniform float uP; varying vec2 vS; void main(){ gl_FragColor=vec4(mix(uH,uT,pow(clamp((vS.y+uP)*1.25-0.15,0.0,1.0),0.75)),1.0); }`;
+  const FPV = 13, NT = 8;
+  const FACES = [
+    { n: [0, 1, 0], v: [[-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5]] },
+    { n: [0, -1, 0], v: [[-0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5]] },
+    { n: [1, 0, 0], v: [[0.5, 0.5, 0.5], [0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5]] },
+    { n: [-1, 0, 0], v: [[-0.5, 0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5]] },
+    { n: [0, 0, 1], v: [[-0.5, 0.5, 0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5]] },
+    { n: [0, 0, -1], v: [[0.5, 0.5, -0.5], [0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5]] },
+  ];
+  class VoxelRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' }) || canvas.getContext('experimental-webgl');
+      this.gl = gl; this.program = this._prog(VERT_SRC, FRAG_SRC); this.skyProgram = this._prog(SKY_V, SKY_F);
+      this.loc = { aPos: gl.getAttribLocation(this.program, 'aPos'), aNorm: gl.getAttribLocation(this.program, 'aNorm'), aUv: gl.getAttribLocation(this.program, 'aUv'), aCol: gl.getAttribLocation(this.program, 'aCol'), aEmissive: gl.getAttribLocation(this.program, 'aEmissive'), uViewProj: gl.getUniformLocation(this.program, 'uViewProj'), uCamPos: gl.getUniformLocation(this.program, 'uCamPos'), uAtlas: gl.getUniformLocation(this.program, 'uAtlas'), uSunDir: gl.getUniformLocation(this.program, 'uSunDir'), uFogColor: gl.getUniformLocation(this.program, 'uFogColor'), uFogNear: gl.getUniformLocation(this.program, 'uFogNear'), uFogFar: gl.getUniformLocation(this.program, 'uFogFar'), uUseFog: gl.getUniformLocation(this.program, 'uUseFog') };
+      this.skyLoc = { aPos: gl.getAttribLocation(this.skyProgram, 'aPos'), uT: gl.getUniformLocation(this.skyProgram, 'uT'), uH: gl.getUniformLocation(this.skyProgram, 'uH'), uP: gl.getUniformLocation(this.skyProgram, 'uP') };
+      this.skyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      this.staticBuf = gl.createBuffer(); this.staticVertCount = 0;
+      this.maxDynVerts = 48000; this.dynData = new Float32Array(this.maxDynVerts * FPV); this.dynVertCount = 0; this.dynBuf = gl.createBuffer();
+      this.maxAlphaVerts = 18000; this.alphaData = new Float32Array(this.maxAlphaVerts * FPV); this.alphaVertCount = 0; this.alphaBuf = gl.createBuffer();
+      this.maxVmVerts = 6000; this.vmData = new Float32Array(this.maxVmVerts * FPV); this.vmVertCount = 0; this.vmBuf = gl.createBuffer();
+      this.atlasTex = this._atlas();
+      gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    _prog(v, f) { const gl = this.gl, p = gl.createProgram(), c = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; }; gl.attachShader(p, c(gl.VERTEX_SHADER, v)); gl.attachShader(p, c(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); return p; }
+    _atlas() {
+      const S = 64, c = document.createElement('canvas'); c.width = S * NT; c.height = S; const ctx = c.getContext('2d');
+      const ns = (ox, a = 0.08) => { for (let y = 0; y < S; y += 4) for (let x = 0; x < S; x += 4) { const v = Math.random() > 0.5 ? 255 : 0; ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * a})`; ctx.fillRect(ox + x, y, 4, 4); } };
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, S, S); ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, S - 2, S - 2);
+      let ox = S; ctx.fillStyle = '#efefef'; ctx.fillRect(ox, 0, S, S); ns(ox, 0.1); ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.strokeRect(ox + 1, 1, S - 2, S - 2); ctx.beginPath(); ctx.moveTo(ox, 32); ctx.lineTo(ox + S, 32); ctx.stroke();
+      ox = S * 2; ctx.fillStyle = '#f5f2eb'; ctx.fillRect(ox, 0, S, S); ns(ox, 0.09); ctx.strokeStyle = 'rgba(70,50,25,0.2)'; for (let r = 0; r < 4; r++) { ctx.beginPath(); ctx.moveTo(ox, r * 16); ctx.lineTo(ox + S, r * 16); ctx.stroke(); for (let bx = (r % 2) * 16; bx < S; bx += 32) { ctx.beginPath(); ctx.moveTo(ox + bx, r * 16); ctx.lineTo(ox + bx, r * 16 + 16); ctx.stroke(); } }
+      ox = S * 3; ctx.fillStyle = '#f0e2cf'; ctx.fillRect(ox, 0, S, S); ns(ox, 0.12); ctx.strokeStyle = 'rgba(60,35,10,0.34)'; ctx.lineWidth = 5; ctx.strokeRect(ox + 3, 3, S - 6, S - 6); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ox + 6, 6); ctx.lineTo(ox + S - 6, S - 6); ctx.moveTo(ox + S - 6, 6); ctx.lineTo(ox + 6, S - 6); ctx.stroke();
+      ox = S * 4; ctx.fillStyle = '#ececec'; ctx.fillRect(ox, 0, S, S); ns(ox, 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 2; ctx.strokeRect(ox + 1, 1, S - 2, S - 2);
+      ox = S * 5; ctx.fillStyle = '#e4e8ec'; ctx.fillRect(ox, 0, S, S); ns(ox, 0.08); ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.strokeRect(ox + 2, 2, S - 4, S - 4); ctx.fillStyle = 'rgba(0,0,0,0.15)'; for (let y = 10; y < S - 8; y += 12) for (let x = 10; x < S - 8; x += 12) ctx.fillRect(ox + x, y, 4, 2);
+      ox = S * 6; ctx.save(); ctx.beginPath(); ctx.rect(ox, 0, S, S); ctx.clip(); ctx.fillStyle = '#fff'; ctx.fillRect(ox, 0, S, S); ctx.fillStyle = '#252930'; for (let i = -S; i < S * 2; i += 16) { ctx.beginPath(); ctx.moveTo(ox + i, 0); ctx.lineTo(ox + i + 8, 0); ctx.lineTo(ox + i - S + 8, S); ctx.lineTo(ox + i - S, S); ctx.closePath(); ctx.fill(); } ctx.restore();
+      ox = S * 7; ctx.save(); ctx.beginPath(); ctx.rect(ox, 0, S, S); ctx.clip(); ctx.fillStyle = '#eaf7ff'; ctx.fillRect(ox, 0, S, S); ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath(); ctx.moveTo(ox + 8, 0); ctx.lineTo(ox + 22, 0); ctx.lineTo(ox, 22); ctx.lineTo(ox, 8); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(15,35,55,0.38)'; ctx.lineWidth = 3; ctx.strokeRect(ox + 1.5, 1.5, S - 3, S - 3); ctx.restore();
+      const gl = this.gl, tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return tex;
+    }
+    resize() { const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr)), h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr)); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } this.gl.viewport(0, 0, w, h); return { width: w, height: h, aspect: w / h }; }
+    buildStaticWorld(boxes) { const arr = new Float32Array(boxes.length * 36 * FPV); let n = 0; for (const b of boxes) n = this._wb(arr, n, boxes.length * 36, b.x, b.y, b.z, b.w, b.h, b.d, 0, 0, 0, b.color[0], b.color[1], b.color[2], 1, b.tex, b.emissive || 0); this.staticVertCount = n; this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.staticBuf); this.gl.bufferData(this.gl.ARRAY_BUFFER, arr.subarray(0, n * FPV), this.gl.STATIC_DRAW); }
+    beginFrame() { this.dynVertCount = 0; this.alphaVertCount = 0; this.vmVertCount = 0; }
+    pushBox(cx, cy, cz, w, h, d, r, g, b, a = 1, tex = 0, em = 0, yw = 0, pt = 0, rl = 0) { if (a < 0.99) this.alphaVertCount = this._wb(this.alphaData, this.alphaVertCount, this.maxAlphaVerts, cx, cy, cz, w, h, d, yw, pt, rl, r, g, b, a, tex, em); else this.dynVertCount = this._wb(this.dynData, this.dynVertCount, this.maxDynVerts, cx, cy, cz, w, h, d, yw, pt, rl, r, g, b, 1, tex, em); }
+    pushViewmodelBox(cx, cy, cz, w, h, d, r, g, b, a = 1, tex = 0, em = 0, yw = 0, pt = 0, rl = 0) { this.vmVertCount = this._wb(this.vmData, this.vmVertCount, this.maxVmVerts, cx, cy, cz, w, h, d, yw, pt, rl, r, g, b, a, tex, em); }
+    pushBeam(x1, y1, z1, x2, y2, z2, th, r, g, b, a = 0.9, em = 1) {
+      if (this.alphaVertCount + 24 > this.maxAlphaVerts) return;
+      const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, l = Math.hypot(dx, dy, dz); if (l < 1e-4) return;
+      const fx = dx / l, fy = dy / l, fz = dz / l; let ux = 0, uy = 1, uz = 0; if (Math.abs(fy) > 0.92) { ux = 1; uy = 0; }
+      let s1x = fy * uz - fz * uy, s1y = fz * ux - fx * uz, s1z = fx * uy - fy * ux; const l1 = Math.hypot(s1x, s1y, s1z) || 1;
+      s1x = (s1x / l1) * th; s1y = (s1y / l1) * th; s1z = (s1z / l1) * th;
+      let s2x = fy * s1z - fz * s1y, s2y = fz * s1x - fx * s1z, s2z = fx * s1y - fy * s1x; const l2 = Math.hypot(s2x, s2y, s2z) || 1;
+      s2x = (s2x / l2) * th; s2y = (s2y / l2) * th; s2z = (s2z / l2) * th;
+      const u0 = 0.02 / NT, u1 = 0.98 / NT;
+      [[s1x, s1y, s1z], [s2x, s2y, s2z]].forEach(([sx, sy, sz]) => {
+        const p0 = [x1 - sx, y1 - sy, z1 - sz], p1 = [x1 + sx, y1 + sy, z1 + sz], p2 = [x2 + sx, y2 + sy, z2 + sz], p3 = [x2 - sx, y2 - sy, z2 - sz];
+        const pts = [p0, p1, p2, p0, p2, p3, p0, p2, p1, p0, p3, p2]; let off = this.alphaVertCount * FPV;
+        for (let i = 0; i < 12; i++) { const p = pts[i]; this.alphaData[off++] = p[0]; this.alphaData[off++] = p[1]; this.alphaData[off++] = p[2]; this.alphaData[off++] = 0; this.alphaData[off++] = 1; this.alphaData[off++] = 0; this.alphaData[off++] = i % 2 ? u1 : u0; this.alphaData[off++] = i % 3 ? 1 : 0; this.alphaData[off++] = r; this.alphaData[off++] = g; this.alphaData[off++] = b; this.alphaData[off++] = a; this.alphaData[off++] = em; }
+        this.alphaVertCount += 12;
+      });
+    }
+    _wb(arr, n, maxV, cx, cy, cz, w, h, d, yw, pt, rl, r, g, b, a, tid, em) {
+      if (n + 36 > maxV) return n;
+      const u0 = (tid + 0.015) / NT, u1 = (tid + 0.985) / NT, hasR = yw !== 0 || pt !== 0 || rl !== 0;
+      let m00 = 1, m01 = 0, m02 = 0, m10 = 0, m11 = 1, m12 = 0, m20 = 0, m21 = 0, m22 = 1;
+      if (hasR) {
+        const cyw = Math.cos(yw), syw = Math.sin(yw), cp = Math.cos(pt), sp = Math.sin(pt), cr = Math.cos(rl), sr = Math.sin(rl);
+        m00 = cyw * cr - syw * sp * sr; m01 = -cyw * sr - syw * sp * cr; m02 = -syw * cp;
+        m10 = cp * sr; m11 = cp * cr; m12 = -sp; m20 = syw * cr + cyw * sp * sr; m21 = -syw * sr + cyw * sp * cr; m22 = cyw * cp;
+      }
+      const tri = [0, 1, 2, 0, 2, 3], uvs = [[u0, 0.015], [u0, 0.985], [u1, 0.985], [u1, 0.015]]; let off = n * FPV;
+      for (const f of FACES) {
+        let nx = f.n[0], ny = f.n[1], nz = f.n[2];
+        if (hasR) { const x = m00 * nx + m01 * ny + m02 * nz, y = m10 * nx + m11 * ny + m12 * nz, z = m20 * nx + m21 * ny + m22 * nz; nx = x; ny = y; nz = z; }
+        for (let t = 0; t < 6; t++) {
+          const ci = tri[t], c = f.v[ci]; let vx = c[0] * w, vy = c[1] * h, vz = c[2] * d;
+          if (hasR) { const x = m00 * vx + m01 * vy + m02 * vz, y = m10 * vx + m11 * vy + m12 * vz, z = m20 * vx + m21 * vy + m22 * vz; vx = x; vy = y; vz = z; }
+          arr[off++] = cx + vx; arr[off++] = cy + vy; arr[off++] = cz + vz; arr[off++] = nx; arr[off++] = ny; arr[off++] = nz;
+          arr[off++] = uvs[ci][0]; arr[off++] = uvs[ci][1]; arr[off++] = r; arr[off++] = g; arr[off++] = b; arr[off++] = a; arr[off++] = em;
+        }
+      }
+      return n + 36;
+    }
+    _bind(buf) { const gl = this.gl, st = FPV * 4; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(this.loc.aPos); gl.vertexAttribPointer(this.loc.aPos, 3, gl.FLOAT, false, st, 0); gl.enableVertexAttribArray(this.loc.aNorm); gl.vertexAttribPointer(this.loc.aNorm, 3, gl.FLOAT, false, st, 12); gl.enableVertexAttribArray(this.loc.aUv); gl.vertexAttribPointer(this.loc.aUv, 2, gl.FLOAT, false, st, 24); gl.enableVertexAttribArray(this.loc.aCol); gl.vertexAttribPointer(this.loc.aCol, 4, gl.FLOAT, false, st, 32); gl.enableVertexAttribArray(this.loc.aEmissive); gl.vertexAttribPointer(this.loc.aEmissive, 1, gl.FLOAT, false, st, 48); }
+    render(vp, camPos, map, pitch, vmProj = null) {
+      const gl = this.gl; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.useProgram(this.skyProgram);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf); gl.enableVertexAttribArray(this.skyLoc.aPos); gl.vertexAttribPointer(this.skyLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform3fv(this.skyLoc.uT, map.skyTop); gl.uniform3fv(this.skyLoc.uH, map.skyHorizon); gl.uniform1f(this.skyLoc.uP, pitch * 0.42); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.useProgram(this.program);
+      const sl = Math.hypot(map.sunDir[0], map.sunDir[1], map.sunDir[2]);
+      gl.uniformMatrix4fv(this.loc.uViewProj, false, vp); gl.uniform3f(this.loc.uCamPos, camPos.x, camPos.y, camPos.z); gl.uniform3f(this.loc.uSunDir, map.sunDir[0] / sl, map.sunDir[1] / sl, map.sunDir[2] / sl);
+      gl.uniform3fv(this.loc.uFogColor, map.fogColor); gl.uniform1f(this.loc.uFogNear, map.fogNear); gl.uniform1f(this.loc.uFogFar, map.fogFar); gl.uniform1f(this.loc.uUseFog, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atlasTex); gl.uniform1i(this.loc.uAtlas, 0);
+      if (this.staticVertCount > 0) { this._bind(this.staticBuf); gl.drawArrays(gl.TRIANGLES, 0, this.staticVertCount); }
+      if (this.dynVertCount > 0) { gl.bindBuffer(gl.ARRAY_BUFFER, this.dynBuf); gl.bufferData(gl.ARRAY_BUFFER, this.dynData.subarray(0, this.dynVertCount * FPV), gl.DYNAMIC_DRAW); this._bind(this.dynBuf); gl.drawArrays(gl.TRIANGLES, 0, this.dynVertCount); }
+      if (this.alphaVertCount > 0) { gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.bindBuffer(gl.ARRAY_BUFFER, this.alphaBuf); gl.bufferData(gl.ARRAY_BUFFER, this.alphaData.subarray(0, this.alphaVertCount * FPV), gl.DYNAMIC_DRAW); this._bind(this.alphaBuf); gl.drawArrays(gl.TRIANGLES, 0, this.alphaVertCount); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
+      if (this.vmVertCount > 0 && vmProj) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(this.loc.uViewProj, false, vmProj); gl.uniform3f(this.loc.uCamPos, 0, 0, 0); gl.uniform1f(this.loc.uUseFog, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.vmBuf); gl.bufferData(gl.ARRAY_BUFFER, this.vmData.subarray(0, this.vmVertCount * FPV), gl.DYNAMIC_DRAW); this._bind(this.vmBuf); gl.drawArrays(gl.TRIANGLES, 0, this.vmVertCount); }
+    }
+  }
+
+  // ===== GAME ENGINE =====
+  const BOT_NAMES = ['VIPER', 'KRAKEN', 'PHANTOM', 'ECHO-7', 'NOVA', 'BLITZ', 'GHOST'];
+  const MATCH_DURATION = 180, SCORE_LIMIT = 2500, STORAGE_KEY = 'voxel_strike_drone_loadout_v2';
+
+  class VoxelStrikeGame {
+    constructor(dom) {
+      this.dom = dom; this.renderer = new VoxelRenderer(dom.glCanvas); this.hudCanvas = dom.hudCanvas; this.hudCtx = dom.hudCanvas.getContext('2d'); this.audio = new SoundEngine();
+      this.mode = 'classic'; this.mapId = 'sandstorm'; this.perspective = 'fps'; this.weaponId = 'ar'; this.flightStyle = 'stabilized';
+      this.sensitivity = 0.0024; this.fovBase = 76; this.lobbyTab = 'play'; this.fillBotsOnline = true;
+      this.droneLoadout = this._loadLoadout(); this.droneCfg = computeDroneConfig(this.droneLoadout);
+      this.net = new NetworkManager({ onStatus: (t, e) => this._onNetStatus(t, e), onPeerChange: () => this._onPeerChange(), onEvent: (m) => this._onNetEvent(m) });
+      this._netSendAccum = 0; this.state = 'menu'; this.pointerLocked = false; this.pointerLockFailed = false;
+      this.lastMouseX = null; this.lastMouseY = null; this.mouseNormX = 0;
+      this.time = 0; this.matchTime = MATCH_DURATION; this.score = 0; this.kills = 0; this.deaths = 0; this.headshots = 0; this.streak = 0; this.bestStreak = 0;
+      this.shotsFired = 0; this.shotsHit = 0; this.droneStreakReady = false; this.killstreakDroneTimer = 0;
+      this.keys = {}; this.mouse = { left: false, right: false, justLeft: false, justRight: false };
+      this.map = null; this.player = null; this.drone = null; this.bots = []; this.enemyDrones = [];
+      this.missiles = []; this.tracers = []; this.particles = []; this.empWaves = []; this.floatingTexts = []; this.damageIndicators = []; this.killFeed = [];
+      this.banner = { text: '', sub: '', timer: 0, color: '#fbbf24' };
+      this.camPos = vec3(0, 12, 30); this.camYaw = 0; this.camPitch = 0; this.camRoll = 0; this.currentFov = 76; this.tpsCamDist = 4;
+      this.hitmarker = { timer: 0, headshot: false, kill: false }; this.screenShake = 0; this.damageFlash = 0; this.empFlash = 0; this.crosshairSpread = 0;
+      this.lockTarget = null; this.lockProgress = 0; this.lockBeepTimer = 0; this.lastViewProj = new Float32Array(16);
+      this.loadMap(this.mapId); this._bindEvents(); this._syncMenuUI(); this._syncGarageUI();
+      this._lastTs = performance.now(); requestAnimationFrame((ts) => this._loop(ts));
+    }
+    _loadLoadout() { try { const r = localStorage.getItem(STORAGE_KEY); if (r) return { ...DEFAULT_DRONE_LOADOUT, ...JSON.parse(r) }; } catch {} return { ...DEFAULT_DRONE_LOADOUT }; }
+    _saveLoadout() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.droneLoadout)); } catch {} }
+    loadMap(id) { this.mapId = id; this.map = buildMap(id); this.renderer.buildStaticWorld(this.map.boxes); }
+    startMatch() {
+      this.audio.init(); this.loadMap(this.mapId); this.droneCfg = computeDroneConfig(this.droneLoadout);
+      this.state = 'playing'; this.lastMouseX = null; this.lastMouseY = null;
+      this.matchTime = MATCH_DURATION; this.score = 0; this.kills = 0; this.deaths = 0; this.headshots = 0;
+      this.streak = 0; this.bestStreak = 0; this.shotsFired = 0; this.shotsHit = 0; this.droneStreakReady = false; this.killstreakDroneTimer = 0;
+      this.tracers = []; this.missiles = []; this.particles = []; this.empWaves = []; this.floatingTexts = []; this.damageIndicators = []; this.killFeed = [];
+      this.banner.timer = 0; this.damageFlash = 0; this.empFlash = 0; this.screenShake = 0;
+      this._spawnPlayer(); this._spawnPlayerDrone(true); this.bots = []; this.enemyDrones = [];
+      if (!this.net.connected || this.fillBotsOnline) {
+        if (this.mode === 'classic') for (let i = 0; i < (this.net.connected ? 4 : 7); i++) this.bots.push(this._createBot(i));
+        else (this.net.connected ? ['scout', 'gunship', 'interceptor', 'scout'] : ['scout', 'scout', 'gunship', 'interceptor', 'scout', 'gunship', 'interceptor']).forEach((t, i) => this.enemyDrones.push(this._createEnemyDrone(i, t)));
+      }
+      if (this.mode === 'classic') this.showBanner(this.net.connected ? `联机经典对战 · 房间 ${this.net.roomId}` : '经典对战开始', '按 V 切FPS/TPS · SHIFT 滑铲跳 · 3连杀按 Q 召唤改装无人机', '#38bdf8', 3.4);
+      else this.showBanner(`FPV 空战 · ${this.droneCfg.frame.name}`, `主炮：${this.droneCfg.primary.name} · 右键：${this.droneCfg.ordnance.name} · E：${this.droneCfg.core.name}`, this.droneCfg.paint.hex, 3.8);
+      this._updateOverlayVisibility(); this._updateKillFeedDOM(); this.requestLock();
+    }
+    isPilotingDrone() { return this.mode === 'drone' || this.killstreakDroneTimer > 0; }
+    _spawnPlayer() {
+      const sp = this.map.infantrySpawns[Math.floor(Math.random() * this.map.infantrySpawns.length)], w = INFANTRY_WEAPONS[this.weaponId];
+      this.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: sp.yaw, pitch: 0, hp: w.maxHp, maxHp: w.maxHp, alive: true, respawnTimer: 0, onGround: false, crouching: false, sliding: false, slideTimer: 0, slideCooldown: 0, eyeHeight: 1.65, walkCycle: 0, weaponId: this.weaponId, ammo: w.magSize, reloading: false, reloadTimer: 0, fireCooldown: 0, recoilKick: 0, muzzleFlash: 0, adsAmount: 0, invuln: 1.2 };
+    }
+    _spawnPlayerDrone(rp = true) {
+      const sp = this.map.droneSpawns[Math.floor(Math.random() * this.map.droneSpawns.length)], cfg = computeDroneConfig(this.droneLoadout); this.droneCfg = cfg;
+      this.drone = { x: rp ? sp.x : this.player.x, y: rp ? sp.y : this.player.y + 8, z: rp ? sp.z : this.player.z, vx: 0, vy: 0, vz: 0, yaw: rp ? sp.yaw : this.player.yaw, pitch: 0, roll: 0, tiltPitch: 0, rotorAngle: 0, hp: cfg.frame.maxHp, maxHp: cfg.frame.maxHp, boost: 100, heat: 0, overheated: false, cannonCooldown: 0, cannonSide: 1, missiles: cfg.ordnance.maxAmmo, missileRechargeTimer: 0, coreCooldown: 0, overdriveTimer: 0, shieldTimer: 0, alive: true, respawnTimer: 0, invuln: 1.4, muzzleFlash: 0, loadout: { ...this.droneLoadout } };
+      this.lockTarget = null; this.lockProgress = 0;
+    }
+    _createBot(i) { const sp = this.map.infantrySpawns[i % this.map.infantrySpawns.length], wId = WEAPON_ORDER[i % WEAPON_ORDER.length], w = INFANTRY_WEAPONS[wId]; return { id: `b_${i}`, name: BOT_NAMES[i % BOT_NAMES.length], x: sp.x + (Math.random() - 0.5) * 4, y: sp.y, z: sp.z + (Math.random() - 0.5) * 4, vx: 0, vy: 0, vz: 0, yaw: sp.yaw, pitch: 0, hp: w.maxHp, maxHp: w.maxHp, weaponId: wId, alive: true, respawnTimer: 0, onGround: false, walkCycle: Math.random() * 10, fireCooldown: 0.7 + Math.random(), strafeDir: Math.random() > 0.5 ? 1 : -1, aiTimer: 1, jumpTimer: 2, muzzleFlash: 0, hurtFlash: 0, score: 0, kills: 0, deaths: 0, waypoint: vec3((Math.random() - 0.5) * 65, 0, (Math.random() - 0.5) * 65) }; }
+    _createEnemyDrone(i, type) { const sp = this.map.droneSpawns[i % this.map.droneSpawns.length], spec = DRONE_SPECS[type]; return { id: `ed_${i}`, name: `${spec.label}-${i + 1}`, type, x: sp.x + (Math.random() - 0.5) * 10, y: sp.y + (Math.random() - 0.5) * 4, z: sp.z + (Math.random() - 0.5) * 10, vx: 0, vy: 0, vz: 0, yaw: Math.random() * 6.28, pitch: 0, roll: 0, rotorAngle: Math.random() * 6, hp: spec.hp, maxHp: spec.hp, radius: spec.radius, alive: true, respawnTimer: 0, stunTimer: 0, fireCooldown: 1 + Math.random(), aiTimer: 1.5, orbitDir: Math.random() > 0.5 ? 1 : -1, hurtFlash: 0, score: 0, kills: 0, deaths: 0 }; }
+
+    _onNetStatus(t, e) { this.dom.netStatusBox.textContent = t; this.dom.netStatusBox.classList.toggle('err', !!e); this._onPeerChange(); }
+    _onPeerChange() {
+      const on = this.net.connected, cnt = this.net.peers.size + 1;
+      this.dom.lobbyNetPill.classList.toggle('online', on); this.dom.lobbyNetPill.textContent = on ? `在线 · ${this.net.transport.toUpperCase()} (${cnt}人)` : '单机离线';
+      this.dom.hudNetChip.classList.toggle('hidden', !on); this.dom.hudNetChip.textContent = `联机 ${cnt}人${this.net.pingMs > 0 ? ' ' + this.net.pingMs + 'ms' : ''}`;
+    }
+    _onNetEvent(m) {
+      if (this.state !== 'playing') return;
+      if (m.type === 'shoot') this.tracers.push({ x1: m.x1, y1: m.y1, z1: m.z1, x2: m.x2, y2: m.y2, z2: m.z2, color: m.color || [0.35, 1, 0.55], thickness: m.thickness || 0.04, life: 0.14, maxLife: 0.14 });
+      else if (m.type === 'emp') { this.empWaves.push({ x: m.x, y: m.y, z: m.z, radius: 1, maxRadius: m.radius || 15, life: 0.45, maxLife: 0.45 }); const a = this.isPilotingDrone() ? this.drone : this.player; if (a && a.alive && v3Dist(a, m) <= (m.radius || 15)) this._damagePlayer(m.dmg || 35, m, m.fromName || 'RIVAL'); }
+      else if (m.type === 'hit' && m.targetId === this.net.localId) this._damagePlayer(m.dmg || 20, m.attackerPos, m.fromName || 'RIVAL', m.from);
+      else if (m.type === 'kill') { const p = this.net.peers.get(m.from); if (p) { p.kills = (p.kills || 0) + 1; p.score = (p.score || 0) + 150; } this.addKillFeed(m.fromName || 'RIVAL', m.weaponLabel || '击杀', m.victimName || 'PILOT', false); }
+    }
+    _syncNetwork(dt) {
+      if (!this.net.connected) return;
+      this.net.pruneStalePeers(performance.now());
+      this._netSendAccum += dt;
+      if (this._netSendAccum >= 0.05) {
+        this._netSendAccum = 0; const isD = this.isPilotingDrone(), e = isD ? this.drone : this.player;
+        if (e) this.net.sendState({ isDrone: isD, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(3), pitch: +e.pitch.toFixed(3), roll: +(e.roll || 0).toFixed(3), hp: Math.ceil(e.hp), maxHp: e.maxHp, alive: e.alive, weaponId: this.player?.weaponId || 'ar', crouching: !!this.player?.crouching, walkCycle: +(e.walkCycle || 0).toFixed(2), droneLoadout: this.droneLoadout, shield: !!(this.drone && this.drone.shieldTimer > 0) });
+      }
+      for (const peer of this.net.peers.values()) {
+        if (!peer.state) continue; if (!peer.smooth) peer.smooth = { ...peer.state };
+        const s = peer.smooth, t = peer.state;
+        s.x = damp(s.x, t.x, 15, dt); s.y = damp(s.y, t.y, 15, dt); s.z = damp(s.z, t.z, 15, dt);
+        s.yaw = this._lerpAngle(s.yaw, t.yaw, dt * 15); s.pitch = damp(s.pitch, t.pitch, 15, dt); s.roll = damp(s.roll || 0, t.roll || 0, 14, dt);
+        s.rotorAngle = (s.rotorAngle || 0) + dt * 40; s.isDrone = t.isDrone; s.hp = t.hp; s.maxHp = t.maxHp; s.alive = t.alive;
+        s.weaponId = t.weaponId; s.crouching = t.crouching; s.walkCycle = t.walkCycle; s.droneLoadout = t.droneLoadout || DEFAULT_DRONE_LOADOUT; s.shield = t.shield; s.hurtFlash = Math.max(0, (s.hurtFlash || 0) - dt);
+      }
+    }
+
+    requestLock() { try { const p = this.dom.glCanvas.requestPointerLock?.(); if (p?.catch) p.catch(() => { this.pointerLockFailed = true; this._updateControlBadge(); }); } catch { this.pointerLockFailed = true; this._updateControlBadge(); } }
+    _bindEvents() {
+      document.addEventListener('pointerlockchange', () => { this.pointerLocked = document.pointerLockElement === this.dom.glCanvas; if (this.pointerLocked) this.pointerLockFailed = false; this.lastMouseX = null; this.lastMouseY = null; this._updateControlBadge(); });
+      document.addEventListener('pointerlockerror', () => { this.pointerLockFailed = true; this._updateControlBadge(); });
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && (this.state === 'playing' || this.state === 'paused')) e.preventDefault();
+        this.keys[e.code] = true;
+        if (e.code === 'Escape' || e.code === 'KeyP') { if (this.state === 'playing') this.pauseGame(); else if (this.state === 'paused') this.resumeGame(); return; }
+        if (this.state !== 'playing') return;
+        if (e.code === 'KeyV') this.togglePerspective();
+        else if (e.code === 'KeyR' && !this.isPilotingDrone()) this._startReload();
+        else if (e.code === 'Digit1' && this.mode === 'classic') this.switchWeapon('ar');
+        else if (e.code === 'Digit2' && this.mode === 'classic') this.switchWeapon('sniper');
+        else if (e.code === 'Digit3' && this.mode === 'classic') this.switchWeapon('smg');
+        else if (e.code === 'Digit4' && this.mode === 'classic') this.switchWeapon('shotgun');
+        else if (e.code === 'KeyQ') { if (this.mode === 'classic') this._toggleKillstreakDrone(); else this.toggleFlightStyle(); }
+        else if (e.code === 'KeyE' && this.isPilotingDrone()) this._triggerDroneCore();
+        else if (e.code === 'KeyF' && this.isPilotingDrone()) this.toggleFlightStyle();
+        else if (e.code === 'KeyM') { this.audio.setMuted(!this.audio.muted); this.showBanner(this.audio.muted ? '静音已开启' : '音效已恢复', '', '#94a3b8', 1.2); }
+        else if (e.code === 'Tab') { this.dom.scoreboardModal.classList.remove('hidden'); this._renderScoreboard(); }
+      });
+      window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'Tab' && this.state === 'playing') this.dom.scoreboardModal.classList.add('hidden'); });
+      window.addEventListener('mousemove', (e) => {
+        if (this.state !== 'playing') return;
+        const rect = this.dom.glCanvas.getBoundingClientRect(); this.mouseNormX = clamp(((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1, -1, 1);
+        let dx = 0, dy = 0;
+        if (this.pointerLocked) { dx = e.movementX || 0; dy = e.movementY || 0; }
+        else { if (this.lastMouseX !== null) { dx = e.clientX - this.lastMouseX; dy = e.clientY - this.lastMouseY; } this.lastMouseX = e.clientX; this.lastMouseY = e.clientY; }
+        if (Math.abs(dx) > 150 || Math.abs(dy) > 150) return;
+        const ads = !this.isPilotingDrone() && this.player ? lerp(1, 0.42, this.player.adsAmount) : 1;
+        this._applyLookDelta(dx * this.sensitivity * ads, -dy * this.sensitivity * ads);
+      });
+      this.dom.glCanvas.addEventListener('mousedown', (e) => {
+        if (this.state !== 'playing') return; this.audio.init();
+        if (!this.pointerLocked && !this.pointerLockFailed) this.requestLock();
+        if (e.button === 0) { this.mouse.left = true; this.mouse.justLeft = true; } else if (e.button === 2) { this.mouse.right = true; this.mouse.justRight = true; }
+      });
+      window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });
+      this.dom.glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      const bind = (el, fn) => el && el.addEventListener('click', fn);
+      bind(this.dom.btnStart, () => this.startMatch()); bind(this.dom.btnResume, () => this.resumeGame()); bind(this.dom.btnRestart, () => this.startMatch());
+      bind(this.dom.btnToMenu, () => this.returnToMenu()); bind(this.dom.btnPlayAgain, () => this.startMatch()); bind(this.dom.btnEndMenu, () => this.returnToMenu());
+      bind(this.dom.btnTogglePersp, () => this.togglePerspective());
+      bind(this.dom.btnSwitchModePause, () => { this.mode = this.mode === 'classic' ? 'drone' : 'classic'; this._syncMenuUI(); this.startMatch(); });
+      bind(this.dom.btnLaunchDrone, () => { this.mode = 'drone'; this._syncMenuUI(); this.startMatch(); });
+      this.dom.tabBtns.forEach((b) => b.addEventListener('click', () => { this.lobbyTab = b.dataset.tab; this._syncLobbyTabs(); }));
+      this.dom.modeBtns.forEach((b) => b.addEventListener('click', () => { this.mode = b.dataset.mode; if (this.mode === 'drone' && this.mapId === 'sandstorm') this.loadMap('skyline'); this._syncMenuUI(); }));
+      this.dom.mapBtns.forEach((b) => b.addEventListener('click', () => { this.loadMap(b.dataset.map); this._syncMenuUI(); }));
+      this.dom.perspBtns.forEach((b) => b.addEventListener('click', () => { this.perspective = b.dataset.persp; this._syncMenuUI(); }));
+      this.dom.weaponBtns.forEach((b) => b.addEventListener('click', () => { this.weaponId = b.dataset.weapon; this._syncMenuUI(); }));
+      this.dom.garageOpts.forEach((b) => b.addEventListener('click', () => {
+        this.droneLoadout[b.dataset.slot] = b.dataset.val; this.droneCfg = computeDroneConfig(this.droneLoadout);
+        this._saveLoadout(); this._syncGarageUI(); this.audio.init(); this.audio.playHit(true);
+      }));
+      const syncP = () => { this.net.setProfile(this.dom.netName.value, this.dom.netRoom.value); this.fillBotsOnline = this.dom.netFillBots.checked; };
+      bind(this.dom.btnNetLocal, () => { syncP(); this.net.connectLocalChannel(); });
+      bind(this.dom.btnNetWs, () => { syncP(); this.net.connectWebSocket(this.dom.netWsUrl.value.trim()); });
+      bind(this.dom.btnNetDisconnect, () => this.net.disconnect());
+      bind(this.dom.btnNetDeploy, () => { syncP(); this.startMatch(); });
+      bind(this.dom.btnRtcOffer, async () => { try { syncP(); this.dom.rtcCode.value = '正在生成 P2P 邀请码...'; this.dom.rtcCode.value = await this.net.createWebRTCOffer(); } catch (e) { this._onNetStatus(e.message, true); } });
+      bind(this.dom.btnRtcJoin, async () => { try { syncP(); const o = this.dom.rtcCode.value.trim(); if (!o) return this._onNetStatus('请先粘贴房主邀请码', true); this.dom.rtcCode.value = await this.net.acceptWebRTCOffer(o); } catch (e) { this._onNetStatus(e.message, true); } });
+      bind(this.dom.btnRtcAnswer, async () => { try { syncP(); const a = this.dom.rtcCode.value.trim(); if (!a) return this._onNetStatus('请先粘贴好友应答码', true); await this.net.completeWebRTCAnswer(a); } catch (e) { this._onNetStatus(e.message, true); } });
+      bind(this.dom.btnRtcCopy, () => { if (this.dom.rtcCode.value) { navigator.clipboard?.writeText(this.dom.rtcCode.value).catch(() => {}); this._onNetStatus('已复制信令码！'); } });
+      this.dom.sensSlider.addEventListener('input', (e) => { const v = parseFloat(e.target.value); this.sensitivity = v * 0.0005; this.dom.sensValue.textContent = v.toFixed(1); });
+    }
+    _syncLobbyTabs() {
+      this.dom.tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === this.lobbyTab));
+      this.dom.panePlay.classList.toggle('hidden', this.lobbyTab !== 'play');
+      this.dom.paneGarage.classList.toggle('hidden', this.lobbyTab !== 'garage');
+      this.dom.paneMultiplayer.classList.toggle('hidden', this.lobbyTab !== 'multiplayer');
+      this.dom.menuOverlay.classList.toggle('garage-view', this.lobbyTab === 'garage');
+    }
+    _syncGarageUI() {
+      this.dom.garageOpts.forEach((b) => b.classList.toggle('active', this.droneLoadout[b.dataset.slot] === b.dataset.val));
+      const c = computeDroneConfig(this.droneLoadout);
+      this.dom.statArmorVal.textContent = `${c.frame.maxHp} HP`; this.dom.statArmorBar.style.width = `${c.frame.statArmor}%`;
+      this.dom.statSpeedVal.textContent = `${c.frame.statSpeed}`; this.dom.statSpeedBar.style.width = `${c.frame.statSpeed}%`;
+      this.dom.statFireVal.textContent = `${c.primary.statFire}`; this.dom.statFireBar.style.width = `${c.primary.statFire}%`;
+      this.dom.statAgilityVal.textContent = `${c.frame.statAgility}`; this.dom.statAgilityBar.style.width = `${c.frame.statAgility}%`;
+    }
+    _applyLookDelta(dy, dp) {
+      if (this.isPilotingDrone() && this.drone?.alive) { this.drone.yaw += dy; this.drone.pitch = clamp(this.drone.pitch + dp, -1.22, 1.22); }
+      else if (this.player?.alive) { this.player.yaw += dy; this.player.pitch = clamp(this.player.pitch + dp, -1.48, 1.48); }
+    }
+    togglePerspective() { this.perspective = this.perspective === 'fps' ? 'tps' : 'fps'; this._syncMenuUI(); this.showBanner(this.isPilotingDrone() ? (this.perspective === 'fps' ? 'FPV 第一人称机载视角' : 'TPS 无人机第三人称追尾') : (this.perspective === 'fps' ? 'FPS 第一人称视角' : 'TPS 第三人称越肩视角'), '按 V 随时切换', '#38bdf8', 1.4); }
+    toggleFlightStyle() { this.flightStyle = this.flightStyle === 'stabilized' ? 'acro' : 'stabilized'; this.showBanner(this.flightStyle === 'stabilized' ? '飞控：战术稳定悬停' : '飞控：穿越机竞速漂移 (Acro)', '按 F 切换飞控手感', '#34d399', 1.6); }
+    switchWeapon(id) { if (!INFANTRY_WEAPONS[id] || !this.player || this.isPilotingDrone()) return; this.weaponId = id; const w = INFANTRY_WEAPONS[id]; this.player.weaponId = id; this.player.ammo = w.magSize; this.player.reloading = false; this.player.maxHp = w.maxHp; this.player.hp = Math.min(this.player.hp, w.maxHp); this.audio.playReload(); this.showBanner(`切换武器：${w.name}`, w.className, '#fbbf24', 1.2); }
+    _toggleKillstreakDrone() {
+      if (this.killstreakDroneTimer > 0) { this.killstreakDroneTimer = 0; this.audio.updateDroneHum(false); this.showBanner('返回地面突击视角', '', '#38bdf8', 1.2); return; }
+      if (!this.droneStreakReady || !this.player.alive) return;
+      this.droneStreakReady = false; this.killstreakDroneTimer = 20; this._spawnPlayerDrone(false); this.drone.y = Math.min(this.player.y + 9, this.map.ceiling - 4);
+      this.showBanner(`改装无人机 [${this.droneCfg.frame.name}] 已升空！`, '20 秒支援 · 左键主炮 · 右键副武器 · E 核心模块', '#34d399', 2.8);
+    }
+    pauseGame() { this.state = 'paused'; this.audio.updateDroneHum(false); if (document.pointerLockElement) document.exitPointerLock(); this._updateOverlayVisibility(); }
+    resumeGame() { this.state = 'playing'; this.lastMouseX = null; this.lastMouseY = null; this._updateOverlayVisibility(); this.requestLock(); }
+    returnToMenu() { this.state = 'menu'; this.audio.updateDroneHum(false); if (document.pointerLockElement) document.exitPointerLock(); this._syncMenuUI(); this._syncLobbyTabs(); this._updateOverlayVisibility(); }
+    showBanner(text, sub = '', color = '#fbbf24', duration = 2) { this.banner = { text, sub, color, timer: duration }; }
+    addKillFeed(k, w, v, isP) { this.killFeed.unshift({ killer: k, weaponLabel: w, victim: v, isPlayer: isP, time: 5.5 }); if (this.killFeed.length > 5) this.killFeed.pop(); this._updateKillFeedDOM(); }
+
+    _loop(ts) {
+      const dt = Math.min((ts - this._lastTs) / 1000, 0.05); this._lastTs = ts; this.time += dt;
+      const { width, height, aspect } = this.renderer.resize();
+      if (this.hudCanvas.width !== width || this.hudCanvas.height !== height) { this.hudCanvas.width = width; this.hudCanvas.height = height; }
+      if (this.state === 'playing') this._updatePlaying(dt);
+      else if (this.state === 'menu') {
+        if (this.lobbyTab === 'garage') {
+          const a = this.time * 0.55; this.camPos = vec3(Math.sin(a) * 4.4, 16.7, Math.cos(a) * 4.4);
+          this.camYaw = Math.atan2(-this.camPos.x, this.camPos.z) + 0.34; this.camPitch = -0.22; this.camRoll = 0; this.currentFov = 58;
+        } else {
+          const a = this.time * 0.22; this.camPos = vec3(Math.sin(a) * 42, 18 + Math.sin(this.time * 0.5) * 3, Math.cos(a) * 42);
+          this.camYaw = a + Math.PI; this.camPitch = -0.32; this.camRoll = 0; this.currentFov = 70;
+        }
+      }
+      this._renderScene(width, height, aspect); this._renderHUD(width, height);
+      this.mouse.justLeft = false; this.mouse.justRight = false; requestAnimationFrame((t) => this._loop(t));
+    }
+    _updatePlaying(dt) {
+      this.matchTime -= dt; if (this.matchTime <= 0 || this.score >= SCORE_LIMIT) { this.matchTime = Math.max(0, this.matchTime); this._finishMatch(); return; }
+      const kt = 2.2 * dt;
+      if (this.keys['ArrowLeft']) this._applyLookDelta(-kt, 0); if (this.keys['ArrowRight']) this._applyLookDelta(kt, 0);
+      if (this.keys['ArrowUp']) this._applyLookDelta(0, kt * 0.75); if (this.keys['ArrowDown']) this._applyLookDelta(0, -kt * 0.75);
+      if (!this.pointerLocked && Math.abs(this.mouseNormX) > 0.84) this._applyLookDelta(Math.sign(this.mouseNormX) * ((Math.abs(this.mouseNormX) - 0.84) / 0.16) * 2.1 * dt, 0);
+      this.hitmarker.timer = Math.max(0, this.hitmarker.timer - dt); this.screenShake = Math.max(0, this.screenShake - dt * 6);
+      this.damageFlash = Math.max(0, this.damageFlash - dt * 2.6); this.empFlash = Math.max(0, this.empFlash - dt * 1.8);
+      this.banner.timer = Math.max(0, this.banner.timer - dt); this.crosshairSpread = damp(this.crosshairSpread, 0, 12, dt);
+      if (this.killstreakDroneTimer > 0) { this.killstreakDroneTimer -= dt; if (this.killstreakDroneTimer <= 0) { this.killstreakDroneTimer = 0; this.audio.updateDroneHum(false); this.showBanner('战术无人机电量耗尽', '已切回地面视角', '#38bdf8', 1.8); } }
+      for (const r of this.map.boostRings) if (r.cooldown > 0) r.cooldown = Math.max(0, r.cooldown - dt);
+      if (this.isPilotingDrone()) this._updatePlayerDrone(dt); else { this.audio.updateDroneHum(false); this._updatePlayerInfantry(dt); }
+      if (this.mode === 'classic') this._updateBots(dt); else this._updateEnemyDrones(dt);
+      this._syncNetwork(dt); this._updateMissiles(dt); this._updateEffects(dt); this._updateCamera(dt); this._updateDOMHUD();
+    }
+
+    _updatePlayerInfantry(dt) {
+      const p = this.player; if (!p.alive) { p.respawnTimer -= dt; if (p.respawnTimer <= 0) this._spawnPlayer(); return; }
+      const w = INFANTRY_WEAPONS[p.weaponId];
+      p.invuln = Math.max(0, p.invuln - dt); p.fireCooldown = Math.max(0, p.fireCooldown - dt); p.slideCooldown = Math.max(0, p.slideCooldown - dt);
+      p.muzzleFlash = Math.max(0, p.muzzleFlash - dt * 14); p.recoilKick = damp(p.recoilKick, 0, 16, dt);
+      if (p.reloading) { p.reloadTimer -= dt; if (p.reloadTimer <= 0) { p.reloading = false; p.ammo = w.magSize; } }
+      p.adsAmount = damp(p.adsAmount, (this.mouse.right || this.keys['KeyX']) && !p.reloading ? 1 : 0, 14, dt);
+      const fwd = { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, right = { x: Math.cos(p.yaw), z: Math.sin(p.yaw) };
+      let mx = 0, mz = 0;
+      if (this.keys['KeyW']) { mx += fwd.x; mz += fwd.z; } if (this.keys['KeyS']) { mx -= fwd.x; mz -= fwd.z; }
+      if (this.keys['KeyD']) { mx += right.x; mz += right.z; } if (this.keys['KeyA']) { mx -= right.x; mz -= right.z; }
+      const ml = Math.hypot(mx, mz); if (ml > 0.01) { mx /= ml; mz /= ml; }
+      const cr = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC']), hs = Math.hypot(p.vx, p.vz);
+      if (cr && p.onGround && !p.sliding && p.slideCooldown <= 0 && hs > 6.5) { p.sliding = true; p.slideTimer = 0.55; p.slideCooldown = 0.72; const b = Math.min(hs + 7.2, 23.5); p.vx = (ml > 0.01 ? mx : p.vx / hs) * b; p.vz = (ml > 0.01 ? mz : p.vz / hs) * b; this.audio.playSlide(); }
+      if (p.sliding) { p.slideTimer -= dt; if (p.slideTimer <= 0 || !cr || !p.onGround) p.sliding = false; }
+      p.crouching = cr;
+      const ms = 12.6 * w.speedMult * lerp(1, 0.65, p.adsAmount);
+      if (p.sliding) { const d = Math.exp(-1.7 * dt); p.vx *= d; p.vz *= d; }
+      else if (p.onGround) { const ts = cr ? ms * 0.62 : ms, tx = mx * ts, tz = mz * ts; if (hs > ts && ml > 0.01) { p.vx = damp(p.vx, tx, 4.2, dt); p.vz = damp(p.vz, tz, 4.2, dt); } else { const f = clamp(58 * dt * 0.22, 0, 1); p.vx = lerp(p.vx, tx, f); p.vz = lerp(p.vz, tz, f); } }
+      else { p.vx += mx * 18 * dt; p.vz += mz * 18 * dt; const as = Math.hypot(p.vx, p.vz), cap = Math.max(ms * 1.75, 22); if (as > cap) { p.vx = (p.vx / as) * cap; p.vz = (p.vz / as) * cap; } }
+      if (this.keys['Space'] && p.onGround) { p.vy = 10.6; p.onGround = false; if (p.sliding) { p.vx *= 1.12; p.vz *= 1.12; p.sliding = false; } }
+      p.vy -= 27.5 * dt; this._moveInfantryEntity(p, 0.42, cr ? 1.25 : 1.85, dt);
+      for (const pad of this.map.jumpPads) if (Math.abs(p.x - pad.x) < 2 && Math.abs(p.z - pad.z) < 2 && Math.abs(p.y - pad.y) < 1) { p.vy = pad.power; p.onGround = false; this.audio.playSlide(); }
+      p.eyeHeight = damp(p.eyeHeight, p.sliding ? 0.92 : (cr ? 1.15 : 1.65), 16, dt);
+      const spd = Math.hypot(p.vx, p.vz); if (p.onGround && spd > 0.6 && !p.sliding) p.walkCycle += dt * spd * 1.15;
+      const fire = w.auto ? (this.mouse.left || this.keys['KeyG']) : (this.mouse.justLeft || this.keys['KeyG']);
+      if (fire && p.fireCooldown <= 0 && !p.reloading) { if (p.ammo > 0) this._fireInfantryWeapon(); else this._startReload(); }
+    }
+    _moveInfantryEntity(e, r, h, dt) {
+      const boxes = this.map.boxes;
+      const nx = e.x + e.vx * dt; let bx = false;
+      for (const b of boxes) if (b.collidable && nx + r > b.minX && nx - r < b.maxX && e.z + r > b.minZ && e.z - r < b.maxZ && e.y + h > b.minY + 0.02 && e.y < b.maxY - 0.02) { if (b.maxY - e.y <= 0.62 && e.vy <= 1.5) e.y = b.maxY; else { bx = true; break; } }
+      if (!bx) e.x = nx; else e.vx = 0;
+      const nz = e.z + e.vz * dt; let bz = false;
+      for (const b of boxes) if (b.collidable && e.x + r > b.minX && e.x - r < b.maxX && nz + r > b.minZ && nz - r < b.maxZ && e.y + h > b.minY + 0.02 && e.y < b.maxY - 0.02) { if (b.maxY - e.y <= 0.62 && e.vy <= 1.5) e.y = b.maxY; else { bz = true; break; } }
+      if (!bz) e.z = nz; else e.vz = 0;
+      const ny = e.y + e.vy * dt; e.onGround = false; let ry = ny;
+      for (const b of boxes) if (b.collidable && e.x + r > b.minX && e.x - r < b.maxX && e.z + r > b.minZ && e.z - r < b.maxZ) { if (e.vy <= 0 && e.y >= b.maxY - 0.35 && ny <= b.maxY && b.maxY >= ry) { ry = b.maxY; e.vy = 0; e.onGround = true; } else if (e.vy > 0 && e.y + h <= b.minY + 0.25 && ny + h >= b.minY) { ry = b.minY - h; e.vy = 0; } }
+      e.y = ry; if (e.y < 0) { e.y = 0; e.vy = 0; e.onGround = true; }
+      const lim = this.map.halfSize - 1.8; e.x = clamp(e.x, -lim, lim); e.z = clamp(e.z, -lim, lim);
+    }
+    _startReload() { const p = this.player; if (!p || !p.alive || p.reloading) return; const w = INFANTRY_WEAPONS[p.weaponId]; if (p.ammo >= w.magSize) return; p.reloading = true; p.reloadTimer = w.reloadTime; this.audio.playReload(); }
+    _fireInfantryWeapon() {
+      const p = this.player, w = INFANTRY_WEAPONS[p.weaponId];
+      p.ammo--; p.fireCooldown = w.fireRate; p.muzzleFlash = 1; p.recoilKick = Math.min(p.recoilKick + 0.35, 1);
+      p.pitch = clamp(p.pitch + w.recoil * lerp(1, 0.55, p.adsAmount), -1.48, 1.48);
+      this.screenShake = Math.min(this.screenShake + w.recoil * 6, 0.35); this.crosshairSpread = Math.min(this.crosshairSpread + 14, 36);
+      this.shotsFired++; this.audio.playShot(w.id, 0.26);
+      if (w.jumpImpulse && !p.onGround && p.pitch < -0.5) { const f = forwardFromYawPitch(p.yaw, p.pitch); p.vx -= f.x * w.jumpImpulse; p.vy -= f.y * w.jumpImpulse * 1.4; p.vz -= f.z * w.jumpImpulse; }
+      const ro = vec3(this.camPos.x, this.camPos.y, this.camPos.z), bd = forwardFromYawPitch(p.yaw, p.pitch), rt = rightFromYaw(p.yaw);
+      const muz = this.perspective === 'fps' ? v3Add(v3Add(ro, v3Scale(bd, 0.75)), v3Add(v3Scale(rt, lerp(0.24, 0, p.adsAmount)), vec3(0, -0.14, 0))) : v3Add(vec3(p.x, p.y + p.eyeHeight - 0.22, p.z), v3Add(v3Scale(bd, 0.8), v3Scale(rt, 0.32)));
+      const sp = lerp(w.spread, w.adsSpread, p.adsAmount) + (p.onGround ? 0 : 0.012);
+      let ah = false, ahs = false, ak = false;
+      for (let i = 0; i < w.pellets; i++) {
+        const dir = v3Norm({ x: bd.x + (Math.random() - 0.5) * sp * 2, y: bd.y + (Math.random() - 0.5) * sp * 2, z: bd.z + (Math.random() - 0.5) * sp * 2 });
+        let best = this._raycastWorld(ro, dir, w.range), hBot = null, hPeer = null, isH = false;
+        for (const bot of this.bots) {
+          if (!bot.alive) continue;
+          const th = rayIntersectAABB(ro, dir, { minX: bot.x - 0.32, maxX: bot.x + 0.32, minY: bot.y + 1.38, maxY: bot.y + 1.96, minZ: bot.z - 0.32, maxZ: bot.z + 0.32 }, best);
+          if (th !== null && th < best) { best = th; hBot = bot; hPeer = null; isH = true; }
+          const tb = rayIntersectAABB(ro, dir, { minX: bot.x - 0.44, maxX: bot.x + 0.44, minY: bot.y, maxY: bot.y + 1.4, minZ: bot.z - 0.44, maxZ: bot.z + 0.44 }, best);
+          if (tb !== null && tb < best) { best = tb; hBot = bot; hPeer = null; isH = false; }
+        }
+        for (const peer of this.net.peers.values()) {
+          const s = peer.smooth; if (!s || !s.alive) continue;
+          const r = s.isDrone ? 1.1 : 0.48;
+          const t = rayIntersectAABB(ro, dir, { minX: s.x - r, maxX: s.x + r, minY: s.isDrone ? s.y - 0.9 : s.y, maxY: s.isDrone ? s.y + 0.9 : s.y + 1.98, minZ: s.z - r, maxZ: s.z + r }, best);
+          if (t !== null && t < best) { best = t; hPeer = peer; hBot = null; isH = false; }
+        }
+        const ep = v3Add(ro, v3Scale(dir, best)), tc = w.id === 'sniper' ? [1, 0.92, 0.55] : [1, 0.85, 0.4];
+        this.tracers.push({ x1: muz.x, y1: muz.y, z1: muz.z, x2: ep.x, y2: ep.y, z2: ep.z, color: tc, thickness: w.id === 'sniper' ? 0.055 : 0.028, life: w.id === 'sniper' ? 0.28 : 0.11, maxLife: w.id === 'sniper' ? 0.28 : 0.11 });
+        if (i === 0 && this.net.connected) this.net.send({ type: 'shoot', x1: muz.x, y1: muz.y, z1: muz.z, x2: ep.x, y2: ep.y, z2: ep.z, color: tc });
+        if (hBot) { ah = true; if (isH) ahs = true; if (this._damageBot(hBot, Math.round(w.damage * (isH ? w.headMult : 1)), isH, w.short, true)) ak = true; this._spawnSparks(ep, isH ? [1, 0.85, 0.2] : [1, 0.35, 0.25], isH ? 10 : 5); }
+        else if (hPeer) { ah = true; if (this._damageRemotePeer(hPeer, Math.round(w.damage), false, w.short, p)) ak = true; this._spawnSparks(ep, [0.25, 0.95, 0.65], 8); }
+        else if (best < w.range) this._spawnSparks(ep, [0.95, 0.88, 0.72], 4);
+      }
+      if (ah) { this.shotsHit++; this.hitmarker = { timer: 0.22, headshot: ahs, kill: ak }; if (ak) this.audio.playKill(); else this.audio.playHit(ahs); }
+      if (p.ammo <= 0) this._startReload();
+    }
+    _damageRemotePeer(peer, dmg, isH, wl, ap) {
+      const s = peer.smooth; if (!s || !s.alive) return false;
+      s.hurtFlash = 0.2; this.floatingTexts.push({ x: s.x, y: s.y + (s.isDrone ? 1.3 : 2.1), z: s.z, text: isH ? `暴击 -${dmg}` : `-${dmg}`, color: isH ? '#fbbf24' : '#34d399', life: 0.75 });
+      this.net.send({ type: 'hit', targetId: peer.id, dmg, headshot: isH, weaponLabel: wl, attackerPos: { x: ap.x, y: ap.y, z: ap.z } });
+      if (s.hp - dmg <= 0) { peer.deaths = (peer.deaths || 0) + 1; this._onPlayerKill(peer.name, wl, isH ? 180 : 140, isH); return true; }
+      return false;
+    }
+    _damageBot(bot, dmg, isH, wl, byP) {
+      if (!bot.alive) return false; bot.hp -= dmg; bot.hurtFlash = 0.18;
+      if (byP) this.floatingTexts.push({ x: bot.x, y: bot.y + (isH ? 2.15 : 1.55), z: bot.z, text: isH ? `暴击 -${dmg}` : `-${dmg}`, color: isH ? '#fbbf24' : '#f8fafc', life: 0.75 });
+      if (bot.hp <= 0) { bot.alive = false; bot.respawnTimer = 3.2; bot.deaths++; this._spawnExplosion(vec3(bot.x, bot.y + 1, bot.z), [0.95, 0.35, 0.22], 16, 0.9); if (byP) this._onPlayerKill(bot.name, wl, isH ? 150 : 100, isH); return true; }
+      return false;
+    }
+    _onPlayerKill(vic, wl, pts, isH = false) {
+      this.kills++; this.streak++; if (this.streak > this.bestStreak) this.bestStreak = this.streak; if (isH) this.headshots++;
+      const b = this.streak >= 3 ? 50 : 0; this.score += pts + b; this.addKillFeed('YOU', isH ? `${wl} ⌖` : wl, vic, true);
+      if (this.mode === 'classic' && this.streak > 0 && this.streak % 3 === 0 && this.killstreakDroneTimer <= 0) { this.droneStreakReady = true; this.showBanner('连杀奖励：改装无人机就绪！', '按 Q 键升空召唤 FPV 武装无人机', '#34d399', 3); }
+      else if (this.streak === 2) this.showBanner('DOUBLE KILL · 双杀!', `+${pts}`, '#fbbf24', 1.6);
+      else if (this.streak === 3) this.showBanner('TRIPLE KILL · 三连杀!', `+${pts + b}`, '#f97316', 1.8);
+      else if (this.streak >= 4) this.showBanner(`UNSTOPPABLE · ${this.streak} 连杀!`, `+${pts + b}`, '#ef4444', 1.9);
+      else if (isH) this.showBanner('HEADSHOT · 精准爆头!', `+${pts}`, '#fbbf24', 1.2);
+    }
+
+    _updatePlayerDrone(dt) {
+      const d = this.drone, cfg = this.droneCfg;
+      if (!d.alive) { this.audio.updateDroneHum(false); d.respawnTimer -= dt; if (d.respawnTimer <= 0) this._spawnPlayerDrone(true); return; }
+      d.invuln = Math.max(0, d.invuln - dt); d.cannonCooldown = Math.max(0, d.cannonCooldown - dt); d.coreCooldown = Math.max(0, d.coreCooldown - dt);
+      d.overdriveTimer = Math.max(0, d.overdriveTimer - dt); d.shieldTimer = Math.max(0, d.shieldTimer - dt);
+      d.muzzleFlash = Math.max(0, d.muzzleFlash - dt * 16); d.rotorAngle += dt * (d.overdriveTimer > 0 ? 64 : 42);
+      if (d.missiles < cfg.ordnance.maxAmmo) { d.missileRechargeTimer += dt; if (d.missileRechargeTimer >= cfg.ordnance.recharge) { d.missileRechargeTimer = 0; d.missiles++; } }
+      d.heat = Math.max(0, d.heat - dt * (d.overheated ? 38 : 50) * (d.overdriveTimer > 0 ? 1.5 : 1)); if (d.overheated && d.heat < 25) d.overheated = false;
+      const f3 = forwardFromYawPitch(d.yaw, d.pitch), ff = { x: Math.sin(d.yaw), z: -Math.cos(d.yaw) }, rt = rightFromYaw(d.yaw);
+      let tx = 0, ty = 0, tz = 0, si = 0, fi = 0;
+      if (this.keys['KeyW']) { fi += 1; tx += f3.x; ty += f3.y; tz += f3.z; } if (this.keys['KeyS']) { fi -= 1; tx -= ff.x; tz -= ff.z; }
+      if (this.keys['KeyD']) { si += 1; tx += rt.x; tz += rt.z; } if (this.keys['KeyA']) { si -= 1; tx -= rt.x; tz -= rt.z; }
+      if (this.keys['Space']) ty += 1.05; if (this.keys['KeyC'] || this.keys['ControlLeft']) ty -= 1.05;
+      const tl = Math.hypot(tx, ty, tz); if (tl > 0.01) { tx /= tl; ty /= tl; tz /= tl; }
+      const od = d.overdriveTimer > 0, wb = (od || !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'])) && (od || d.boost > 5) && tl > 0.05;
+      if (wb) {
+        if (!od) d.boost = Math.max(0, d.boost - 34 * dt);
+        if (Math.random() < 0.72) this.particles.push({ x: d.x - f3.x * 0.65, y: d.y - f3.y * 0.65, z: d.z - f3.z * 0.65, vx: -d.vx * 0.2 + (Math.random() - 0.5) * 2, vy: -d.vy * 0.2 + (Math.random() - 0.5) * 2, vz: -d.vz * 0.2 + (Math.random() - 0.5) * 2, size: 0.25, color: od ? [1, 0.78, 0.2] : cfg.paint.accent, life: 0.24, maxLife: 0.24, emissive: 1 });
+      } else d.boost = Math.min(100, d.boost + 18 * dt);
+      const odM = od ? 1.25 : 1, ms = (wb ? cfg.frame.boostSpeed : cfg.frame.maxSpeed) * odM, ac = (wb ? cfg.frame.accel * 1.55 : cfg.frame.accel) * odM;
+      d.vx += tx * ac * dt; d.vy += ty * ac * dt; d.vz += tz * ac * dt;
+      const dr = Math.exp(-(this.flightStyle === 'acro' ? cfg.acroDrag : cfg.drag) * dt); d.vx *= dr; d.vy *= dr; d.vz *= dr;
+      const spd = Math.hypot(d.vx, d.vy, d.vz); if (spd > ms) { const s = ms / spd; d.vx *= s; d.vy *= s; d.vz *= s; }
+      d.roll = damp(d.roll, -si * (this.flightStyle === 'acro' ? 0.38 : 0.22), 9, dt); d.tiltPitch = damp(d.tiltPitch, -fi * 0.22, 9, dt);
+      this._moveDroneEntity(d, 0.72 * cfg.frame.scale, dt); this.audio.updateDroneHum(true, clamp(spd / cfg.frame.maxSpeed, 0, 1.5), wb);
+      for (const rg of this.map.boostRings) if (rg.cooldown <= 0 && v3Dist(d, rg) < rg.radius) { rg.cooldown = 10; d.boost = 100; d.hp = Math.min(d.maxHp, d.hp + 25); this.score += 50; this.audio.playRingPickup(); this.showBanner('穿环加速 · +50 分', '氮气回满 · 机体修复 +25 HP', '#22d3ee', 1.4); }
+      this._updateDroneLockOn(dt);
+      if ((this.mouse.left || this.keys['KeyG']) && d.cannonCooldown <= 0 && !d.overheated) this._fireDroneCannon();
+      if ((this.mouse.justRight || this.keys['KeyX']) && d.missiles > 0) { this._firePlayerOrdnance(); this.keys['KeyX'] = false; }
+    }
+    _moveDroneEntity(e, r, dt) {
+      const b = this.map.boxes;
+      const nx = e.x + e.vx * dt; if (this._cpb(nx, e.y, e.z, r, b)) e.vx *= -0.35; else e.x = nx;
+      const ny = e.y + e.vy * dt; if (ny < 1.1 || ny > this.map.ceiling || this._cpb(e.x, ny, e.z, r, b)) { e.vy *= -0.35; e.y = clamp(e.y, 1.1, this.map.ceiling); } else e.y = ny;
+      const nz = e.z + e.vz * dt; if (this._cpb(e.x, e.y, nz, r, b)) e.vz *= -0.35; else e.z = nz;
+      const lim = this.map.halfSize - 2; e.x = clamp(e.x, -lim, lim); e.z = clamp(e.z, -lim, lim);
+    }
+    _cpb(x, y, z, r, boxes) { for (const b of boxes) if (b.collidable && x + r > b.minX && x - r < b.maxX && y + r > b.minY && y - r < b.maxY && z + r > b.minZ && z - r < b.maxZ) return true; return false; }
+    _updateDroneLockOn(dt) {
+      const d = this.drone, fwd = forwardFromYawPitch(d.yaw, d.pitch); let best = null, bd = 0.9;
+      const check = (t, ty) => { const to = v3Sub(vec3(t.x, ty, t.z), d), dist = v3Len(to); if (dist > 145 || dist < 3) return; const dir = v3Scale(to, 1 / dist), dot = v3Dot(fwd, dir); if (dot > bd && this._raycastWorld(d, dir, dist) >= dist - 1.5) { bd = dot; best = t; } };
+      for (const t of (this.mode === 'drone' ? this.enemyDrones : this.bots)) if (t.alive) check(t, this.mode === 'drone' ? t.y : t.y + 1);
+      for (const p of this.net.peers.values()) if (p.smooth?.alive) check(p.smooth, p.smooth.isDrone ? p.smooth.y : p.smooth.y + 1);
+      if (best && best === this.lockTarget) { this.lockProgress = Math.min(1, this.lockProgress + dt * 2.4); this.lockBeepTimer -= dt; if (this.lockBeepTimer <= 0) { const lk = this.lockProgress >= 0.99; this.audio.playLockBeep(lk); this.lockBeepTimer = lk ? 0.22 : 0.14; } }
+      else if (best) { this.lockTarget = best; this.lockProgress = 0.18; this.lockBeepTimer = 0.08; } else { this.lockTarget = null; this.lockProgress = 0; }
+    }
+    _fireDroneCannon() {
+      const d = this.drone, prim = this.droneCfg.primary;
+      d.cannonCooldown = prim.rate * (d.overdriveTimer > 0 ? 0.72 : 1); d.cannonSide *= -1; d.muzzleFlash = 1;
+      d.heat = Math.min(100, d.heat + prim.heatPerShot * (d.overdriveTimer > 0 ? 0.65 : 1)); if (d.heat >= 100) d.overheated = true;
+      this.shotsFired++; this.crosshairSpread = Math.min(this.crosshairSpread + (prim.id === 'railgun' ? 18 : 7), 28); this.audio.playShot(prim.sound, 0.22);
+      const ro = vec3(this.camPos.x, this.camPos.y, this.camPos.z), bd = forwardFromYawPitch(d.yaw, d.pitch);
+      const dir = v3Norm({ x: bd.x + (Math.random() - 0.5) * prim.spread * 2, y: bd.y + (Math.random() - 0.5) * prim.spread * 2, z: bd.z + (Math.random() - 0.5) * prim.spread * 2 });
+      const rt = rightFromYaw(d.yaw), muz = v3Add(d, v3Add(v3Scale(rt, d.cannonSide * 0.48), v3Add(v3Scale(bd, 0.75), vec3(0, -0.18, 0))));
+      const mr = prim.id === 'railgun' ? 240 : 190; let best = this._raycastWorld(ro, dir, mr), hT = null, hP = null;
+      if (this.mode === 'drone') { for (const ed of this.enemyDrones) { if (!ed.alive) continue; const r = ed.radius * 1.18, t = rayIntersectAABB(ro, dir, { minX: ed.x - r, maxX: ed.x + r, minY: ed.y - r * 0.85, maxY: ed.y + r * 0.85, minZ: ed.z - r, maxZ: ed.z + r }, best); if (t !== null && t < best) { best = t; hT = ed; hP = null; } } }
+      else { for (const bot of this.bots) { if (!bot.alive) continue; const t = rayIntersectAABB(ro, dir, { minX: bot.x - 0.55, maxX: bot.x + 0.55, minY: bot.y, maxY: bot.y + 2, minZ: bot.z - 0.55, maxZ: bot.z + 0.55 }, best); if (t !== null && t < best) { best = t; hT = bot; hP = null; } } }
+      for (const peer of this.net.peers.values()) { const s = peer.smooth; if (!s || !s.alive) continue; const r = s.isDrone ? 1.25 : 0.6, t = rayIntersectAABB(ro, dir, { minX: s.x - r, maxX: s.x + r, minY: s.isDrone ? s.y - r : s.y, maxY: s.isDrone ? s.y + r : s.y + 2, minZ: s.z - r, maxZ: s.z + r }, best); if (t !== null && t < best) { best = t; hP = peer; hT = null; } }
+      const ep = v3Add(ro, v3Scale(dir, best));
+      this.tracers.push({ x1: muz.x, y1: muz.y, z1: muz.z, x2: ep.x, y2: ep.y, z2: ep.z, color: prim.tracerCol, thickness: prim.tracerThick, life: prim.tracerLife, maxLife: prim.tracerLife });
+      if (this.net.connected) this.net.send({ type: 'shoot', x1: muz.x, y1: muz.y, z1: muz.z, x2: ep.x, y2: ep.y, z2: ep.z, color: prim.tracerCol, thickness: prim.tracerThick });
+      if (hT || hP) {
+        this.shotsHit++; const k = hP ? this._damageRemotePeer(hP, prim.damage, prim.id === 'railgun', prim.short, d) : (this.mode === 'drone' ? this._damageEnemyDrone(hT, prim.damage, prim.short) : this._damageBot(hT, prim.damage + 6, false, prim.short, true));
+        this.hitmarker = { timer: 0.18, headshot: prim.id === 'railgun', kill: k }; if (k) this.audio.playKill(); else this.audio.playHit(prim.id === 'railgun'); this._spawnSparks(ep, prim.tracerCol, 7);
+      } else if (best < mr) this._spawnSparks(ep, [0.9, 0.85, 0.7], 4);
+    }
+    _firePlayerOrdnance() {
+      const d = this.drone, ord = this.droneCfg.ordnance; d.missiles--; this.audio.playMissileLaunch();
+      const f = forwardFromYawPitch(d.yaw, d.pitch), st = v3Add(d, v3Add(v3Scale(f, 1.15), vec3(0, -0.32, 0)));
+      this.missiles.push({ x: st.x, y: st.y, z: st.z, vx: f.x * ord.speed, vy: f.y * ord.speed, vz: f.z * ord.speed, speed: ord.speed, damage: ord.damage, radius: ord.radius, stun: ord.stun || 0, color: ord.color, label: ord.short, target: ord.homing && this.lockProgress >= 0.55 ? this.lockTarget : null, fromPlayer: true, life: 3.4 });
+    }
+    _triggerDroneCore() {
+      const d = this.drone, core = this.droneCfg.core; if (!d.alive || d.coreCooldown > 0) return; d.coreCooldown = core.cooldown;
+      if (core.id === 'overdrive') { d.overdriveTimer = core.duration; d.boost = 100; d.heat = 0; d.overheated = false; this.audio.playRingPickup(); this.showBanner('量子过载引擎已启动！', '5秒无限氮气 · 射速+35% · 极速飙升', '#fbbf24', 1.8); return; }
+      if (core.id === 'nanorepair') { d.hp = Math.min(d.maxHp, d.hp + core.heal); d.shieldTimer = core.duration; this.audio.playRingPickup(); this.showBanner(`纳米修复 +${core.heal} HP`, '3.5秒能量减伤护盾已展开', '#34d399', 1.8); return; }
+      this.empFlash = 0.8; this.screenShake = 0.32; this.audio.playEMP();
+      this.empWaves.push({ x: d.x, y: d.y, z: d.z, radius: 1, maxRadius: core.radius, life: 0.45, maxLife: 0.45 });
+      if (this.net.connected) this.net.send({ type: 'emp', x: d.x, y: d.y, z: d.z, radius: core.radius, dmg: core.damage });
+      for (const t of (this.mode === 'drone' ? this.enemyDrones : this.bots)) if (t.alive && v3Dist(t, d) <= core.radius) { if (this.mode === 'drone') { t.stunTimer = 2.6; this._damageEnemyDrone(t, core.damage, 'EMP脉冲'); } else this._damageBot(t, core.damage, false, 'EMP脉冲', true); }
+      this.showBanner('EMP 电磁脉冲释放', '周围敌机已瘫痪', '#38bdf8', 1.3);
+    }
+    _damageEnemyDrone(ed, dmg, wl) {
+      if (!ed.alive) return false; ed.hp -= dmg; ed.hurtFlash = 0.2;
+      this.floatingTexts.push({ x: ed.x, y: ed.y + 1.4, z: ed.z, text: `-${dmg}`, color: '#38bdf8', life: 0.7 });
+      if (ed.hp <= 0) { ed.alive = false; ed.respawnTimer = 3.6; ed.deaths++; this.audio.playExplosion(0.28); this._spawnExplosion(ed, [1, 0.55, 0.18], 26, 1.4); this._onPlayerKill(ed.name, wl, DRONE_SPECS[ed.type].score, false); return true; }
+      return false;
+    }
+    _damagePlayer(dmg, ap, name, rId = null) {
+      const isD = this.isPilotingDrone(), t = isD ? this.drone : this.player; if (!t || !t.alive || t.invuln > 0) return;
+      t.hp -= (isD && t.shieldTimer > 0 ? Math.round(dmg * 0.5) : dmg); this.damageFlash = Math.min(1, this.damageFlash + 0.65); this.screenShake = Math.min(0.45, this.screenShake + 0.2);
+      if (ap) this.damageIndicators.push({ angle: Math.atan2(ap.x - t.x, -(ap.z - t.z)) - t.yaw, life: 0.9, maxLife: 0.9 });
+      if (t.hp <= 0) {
+        t.hp = 0; t.alive = false; t.respawnTimer = 2.6; this.deaths++; this.streak = 0;
+        if (ap && typeof ap.kills === 'number') { ap.kills++; ap.score = (ap.score || 0) + 100; }
+        if (rId && this.net.connected) this.net.send({ type: 'kill', killerId: rId, victimName: this.net.playerName, weaponLabel: isD ? '空战击坠' : '击杀' });
+        this.audio.playExplosion(0.32); this._spawnExplosion(t, [0.95, 0.32, 0.22], 22, 1.2); this.addKillFeed(name, isD ? '击坠' : '击杀', 'YOU', false);
+        if (this.killstreakDroneTimer > 0) { this.killstreakDroneTimer = 0; this.audio.updateDroneHum(false); this.showBanner('战术无人机被击毁', '已切回地面视角', '#ef4444', 2); }
+        else this.showBanner(`被 ${name} 击败`, '2.5 秒后重新部署...', '#ef4444', 2.4);
+      }
+    }
+    _updateBots(dt) {
+      const pt = this.killstreakDroneTimer > 0 && this.drone.alive ? this.drone : this.player;
+      for (const b of this.bots) {
+        b.muzzleFlash = Math.max(0, b.muzzleFlash - dt * 12); b.hurtFlash = Math.max(0, b.hurtFlash - dt);
+        if (!b.alive) { b.respawnTimer -= dt; if (b.respawnTimer <= 0) { const sp = this.map.infantrySpawns[Math.floor(Math.random() * this.map.infantrySpawns.length)]; b.x = sp.x; b.y = sp.y; b.z = sp.z; b.vx = b.vy = b.vz = 0; b.hp = INFANTRY_WEAPONS[b.weaponId].maxHp; b.alive = true; } continue; }
+        b.aiTimer -= dt; b.jumpTimer -= dt; b.fireCooldown -= dt;
+        const eye = vec3(b.x, b.y + 1.55, b.z); let sees = false, dp = 999;
+        if (pt?.alive) { const ty = this.killstreakDroneTimer > 0 ? pt.y : pt.y + 1.3, to = v3Sub(vec3(pt.x, ty, pt.z), eye); dp = v3Len(to); if (dp < 65 && this._raycastWorld(eye, v3Scale(to, 1 / Math.max(dp, 0.01)), dp) >= dp - 0.8) sees = true; }
+        if (b.aiTimer <= 0) { b.aiTimer = 1.2 + Math.random() * 1.3; b.strafeDir = Math.random() > 0.5 ? 1 : -1; if (!sees) b.waypoint = vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76); }
+        let mx = 0, mz = 0;
+        if (sees) {
+          b.yaw = this._lerpAngle(b.yaw, Math.atan2(pt.x - b.x, -(pt.z - b.z)), dt * 6.5);
+          const rt = rightFromYaw(b.yaw), fw = { x: Math.sin(b.yaw), z: -Math.cos(b.yaw) }; mx = rt.x * b.strafeDir * 0.8; mz = rt.z * b.strafeDir * 0.8;
+          if (dp > 22) { mx += fw.x * 0.6; mz += fw.z * 0.6; } else if (dp < 9) { mx -= fw.x * 0.5; mz -= fw.z * 0.5; }
+          if (b.fireCooldown <= 0) {
+            const w = INFANTRY_WEAPONS[b.weaponId]; b.fireCooldown = Math.max(w.fireRate * 2.4, 0.32) + Math.random() * 0.25; b.muzzleFlash = 1;
+            const aim = v3Norm({ x: pt.x - eye.x + (Math.random() - 0.5) * 2.4, y: (this.killstreakDroneTimer > 0 ? pt.y : pt.y + 1.25) - eye.y + (Math.random() - 0.5) * 1.4, z: pt.z - eye.z + (Math.random() - 0.5) * 2.4 });
+            const ep = v3Add(eye, v3Scale(aim, Math.min(dp + 2, 70)));
+            this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: ep.x, y2: ep.y, z2: ep.z, color: [1, 0.35, 0.22], thickness: 0.032, life: 0.12, maxLife: 0.12 });
+            if (Math.random() < clamp(0.46 - dp * 0.0055 - Math.hypot(pt.vx, pt.vz) * 0.01, 0.12, 0.45)) this._damagePlayer(w.id === 'sniper' ? 24 : (w.id === 'shotgun' ? 16 : 9), b, b.name);
+          }
+        } else { const dx = b.waypoint.x - b.x, dz = b.waypoint.z - b.z, dl = Math.hypot(dx, dz); if (dl < 3.5) b.waypoint = vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76); else { mx = dx / dl; mz = dz / dl; b.yaw = this._lerpAngle(b.yaw, Math.atan2(dx, -dz), dt * 5); } }
+        b.vx = damp(b.vx, mx * 7.4, 8, dt); b.vz = damp(b.vz, mz * 7.4, 8, dt);
+        if (b.jumpTimer <= 0 && b.onGround) { b.jumpTimer = 2 + Math.random() * 2.5; if (Math.random() < 0.45) b.vy = 9.5; }
+        b.vy -= 27.5 * dt; this._moveInfantryEntity(b, 0.42, 1.85, dt);
+        const s = Math.hypot(b.vx, b.vz); if (b.onGround && s > 0.5) b.walkCycle += dt * s * 1.1;
+      }
+    }
+    _updateEnemyDrones(dt) {
+      const p = this.drone;
+      for (const ed of this.enemyDrones) {
+        ed.hurtFlash = Math.max(0, ed.hurtFlash - dt); ed.rotorAngle += dt * 38;
+        if (!ed.alive) { ed.respawnTimer -= dt; if (ed.respawnTimer <= 0) { const sp = this.map.droneSpawns[Math.floor(Math.random() * this.map.droneSpawns.length)]; ed.x = sp.x; ed.y = sp.y; ed.z = sp.z; ed.vx = ed.vy = ed.vz = 0; ed.hp = DRONE_SPECS[ed.type].hp; ed.stunTimer = 0; ed.alive = true; } continue; }
+        if (ed.stunTimer > 0) { ed.stunTimer -= dt; ed.vx *= Math.exp(-3 * dt); ed.vy = damp(ed.vy, -2.5, 4, dt); ed.vz *= Math.exp(-3 * dt); ed.roll = Math.sin(this.time * 24) * 0.45; this._moveDroneEntity(ed, ed.radius, dt); continue; }
+        const spec = DRONE_SPECS[ed.type]; ed.aiTimer -= dt; ed.fireCooldown -= dt; let tv = vec3(0, 0, 0);
+        if (p?.alive) {
+          const to = v3Sub(p, ed), dist = v3Len(to), dir = dist > 0.1 ? v3Scale(to, 1 / dist) : vec3(0, 0, -1);
+          ed.yaw = this._lerpAngle(ed.yaw, Math.atan2(dir.x, -dir.z), dt * 4.5); ed.pitch = damp(ed.pitch, clamp(Math.asin(clamp(dir.y, -0.9, 0.9)), -0.7, 0.7), 5, dt);
+          if (ed.type === 'interceptor') { tv = v3Scale(dir, spec.speed); if (dist < 2.4) { this._damagePlayer(spec.damage, ed, ed.name); ed.alive = false; ed.respawnTimer = 4.2; this.audio.playExplosion(0.35); this._spawnExplosion(ed, [1, 0.22, 0.4], 24, 1.5); continue; } }
+          else {
+            const id = ed.type === 'gunship' ? 28 : 20, rt = rightFromYaw(ed.yaw), rad = dist > id + 5 ? 0.8 : (dist < id - 5 ? -0.7 : 0.05);
+            tv = v3Scale(v3Norm({ x: dir.x * rad + rt.x * ed.orbitDir * 0.85, y: clamp((clamp(p.y + (ed.type === 'gunship' ? 4.5 : 1.5), 6, this.map.ceiling - 5) - ed.y) * 0.45, -1, 1), z: dir.z * rad + rt.z * ed.orbitDir * 0.85 }), spec.speed);
+            if (ed.aiTimer <= 0) { ed.aiTimer = 2 + Math.random() * 2; ed.orbitDir *= -1; }
+            if (ed.fireCooldown <= 0 && dist < 72 && this._raycastWorld(ed, dir, dist) >= dist - 1.5) {
+              ed.fireCooldown = spec.fireRate + Math.random() * 0.35;
+              const aim = v3Norm({ x: dir.x + (Math.random() - 0.5) * 0.14, y: dir.y + (Math.random() - 0.5) * 0.14, z: dir.z + (Math.random() - 0.5) * 0.14 }), ep = v3Add(ed, v3Scale(aim, dist));
+              this.tracers.push({ x1: ed.x, y1: ed.y - 0.2, z1: ed.z, x2: ep.x, y2: ep.y, z2: ep.z, color: [1, 0.3, 0.18], thickness: 0.045, life: 0.14, maxLife: 0.14 });
+              if (Math.random() < clamp(0.36 - dist * 0.003 - Math.hypot(p.vx, p.vy, p.vz) * 0.006, 0.08, 0.34)) this._damagePlayer(spec.damage, ed, ed.name);
+            }
+          }
+        }
+        ed.vx = damp(ed.vx, tv.x, 3.5, dt); ed.vy = damp(ed.vy, tv.y, 3.5, dt); ed.vz = damp(ed.vz, tv.z, 3.5, dt); ed.roll = damp(ed.roll, -ed.orbitDir * 0.24, 5, dt); this._moveDroneEntity(ed, ed.radius, dt);
+      }
+    }
+    _updateMissiles(dt) {
+      for (let i = this.missiles.length - 1; i >= 0; i--) {
+        const m = this.missiles[i]; m.life -= dt;
+        if (m.target?.alive) {
+          const ty = m.target.isDrone !== undefined ? (m.target.isDrone ? m.target.y : m.target.y + 1) : (this.mode === 'drone' ? m.target.y : m.target.y + 1);
+          const des = v3Norm(v3Sub(vec3(m.target.x, ty, m.target.z), m)), cur = v3Norm(vec3(m.vx, m.vy, m.vz)), st = v3Norm(v3Add(v3Scale(cur, 1 - dt * 5.2), v3Scale(des, dt * 5.2)));
+          m.vx = st.x * m.speed; m.vy = st.y * m.speed; m.vz = st.z * m.speed;
+        }
+        m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+        this.particles.push({ x: m.x, y: m.y, z: m.z, vx: (Math.random() - 0.5) * 1.5, vy: (Math.random() - 0.5) * 1.5, vz: (Math.random() - 0.5) * 1.5, size: 0.28, color: m.color, life: 0.35, maxLife: 0.35, emissive: 0.65 });
+        let hit = m.life <= 0 || m.y <= 0.3 || this._cpb(m.x, m.y, m.z, 0.45, this.map.boxes);
+        const enemies = this.mode === 'drone' ? this.enemyDrones : this.bots;
+        if (!hit && m.fromPlayer) {
+          for (const e of enemies) if (e.alive && v3Dist(m, vec3(e.x, this.mode === 'drone' ? e.y : e.y + 1, e.z)) < (e.radius || 1.1) + 1.2) { hit = true; break; }
+          for (const p of this.net.peers.values()) if (p.smooth?.alive && v3Dist(m, vec3(p.smooth.x, p.smooth.isDrone ? p.smooth.y : p.smooth.y + 1, p.smooth.z)) < 1.8) { hit = true; break; }
+        }
+        if (hit) {
+          this.audio.playExplosion(0.32); this._spawnExplosion(m, m.color, 28, m.stun > 0 ? 2.1 : 1.7);
+          if (m.stun > 0) this.empWaves.push({ x: m.x, y: m.y, z: m.z, radius: 1, maxRadius: m.radius, life: 0.38, maxLife: 0.38 });
+          this.screenShake = Math.min(0.4, this.screenShake + 0.18); let ah = false, ak = false;
+          for (const e of enemies) { if (!e.alive) continue; const d = v3Dist(m, vec3(e.x, this.mode === 'drone' ? e.y : e.y + 1, e.z)); if (d <= m.radius) { ah = true; if (m.stun > 0 && this.mode === 'drone') e.stunTimer = Math.max(e.stunTimer || 0, m.stun); const dmg = Math.round(m.damage * (1 - d / (m.radius * 1.35))); if (this.mode === 'drone' ? this._damageEnemyDrone(e, dmg, m.label) : this._damageBot(e, dmg, false, m.label, true)) ak = true; } }
+          for (const p of this.net.peers.values()) { const s = p.smooth; if (!s?.alive) continue; const d = v3Dist(m, vec3(s.x, s.isDrone ? s.y : s.y + 1, s.z)); if (d <= m.radius) { ah = true; if (this._damageRemotePeer(p, Math.round(m.damage * (1 - d / (m.radius * 1.35))), false, m.label, m)) ak = true; } }
+          if (ah) { this.hitmarker = { timer: 0.28, headshot: false, kill: ak }; if (ak) this.audio.playKill(); else this.audio.playHit(false); }
+          this.missiles.splice(i, 1);
+        }
+      }
+    }
+    _updateEffects(dt) {
+      for (let i = this.tracers.length - 1; i >= 0; i--) { this.tracers[i].life -= dt; if (this.tracers[i].life <= 0) this.tracers.splice(i, 1); }
+      for (let i = this.particles.length - 1; i >= 0; i--) { const pt = this.particles[i]; pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt; pt.vy -= (pt.gravity || 0) * dt; if (pt.life <= 0) this.particles.splice(i, 1); }
+      for (let i = this.empWaves.length - 1; i >= 0; i--) { const w = this.empWaves[i]; w.life -= dt; w.radius = lerp(w.maxRadius, 1, Math.max(0, w.life / w.maxLife)); if (w.life <= 0) this.empWaves.splice(i, 1); }
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) { this.floatingTexts[i].life -= dt; this.floatingTexts[i].y += 1.6 * dt; if (this.floatingTexts[i].life <= 0) this.floatingTexts.splice(i, 1); }
+      for (let i = this.damageIndicators.length - 1; i >= 0; i--) { this.damageIndicators[i].life -= dt; if (this.damageIndicators[i].life <= 0) this.damageIndicators.splice(i, 1); }
+      let fc = false; for (let i = this.killFeed.length - 1; i >= 0; i--) { this.killFeed[i].time -= dt; if (this.killFeed[i].time <= 0) { this.killFeed.splice(i, 1); fc = true; } } if (fc) this._updateKillFeedDOM();
+    }
+    _spawnSparks(p, c, n) { for (let i = 0; i < n; i++) this.particles.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 9, vy: Math.random() * 6 + 1, vz: (Math.random() - 0.5) * 9, size: 0.14 + Math.random() * 0.1, color: c, life: 0.25 + Math.random() * 0.2, maxLife: 0.45, gravity: 18, emissive: 0.9 }); }
+    _spawnExplosion(p, c, n, s = 1) { for (let i = 0; i < n; i++) { const sp = (4 + Math.random() * 14) * s, a = Math.random() * 6.28, b = (Math.random() - 0.35) * 3.14; this.particles.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * Math.cos(b) * sp, vy: Math.sin(b) * sp + 2.5, vz: Math.sin(a) * Math.cos(b) * sp, size: (0.22 + Math.random() * 0.32) * s, color: i % 3 === 0 ? [1, 0.9, 0.35] : c, life: 0.4 + Math.random() * 0.38, maxLife: 0.78, gravity: 14, emissive: 0.95 }); } }
+
+    _updateCamera(dt) {
+      const sx = (Math.random() - 0.5) * this.screenShake * 0.22, sy = (Math.random() - 0.5) * this.screenShake * 0.22;
+      if (this.isPilotingDrone()) {
+        const d = this.drone, fw = forwardFromYawPitch(d.yaw, d.pitch), spd = Math.hypot(d.vx, d.vy, d.vz);
+        this.currentFov = damp(this.currentFov, 78 + clamp(spd * 0.42, 0, 22) + (d.overdriveTimer > 0 ? 7 : 0), 8, dt);
+        this.camYaw = d.yaw; this.camPitch = d.pitch; this.camRoll = d.roll * (this.perspective === 'fps' ? 0.85 : 0.4);
+        if (this.perspective === 'fps') this.camPos = vec3(d.x + fw.x * 0.42 + sx, d.y + fw.y * 0.42 + 0.08 + sy, d.z + fw.z * 0.42);
+        else { const bd = 4.6 * this.droneCfg.frame.scale, des = vec3(d.x - fw.x * bd, d.y - fw.y * bd + 1.35, d.z - fw.z * bd), dir = v3Sub(des, d), dist = v3Len(dir), safe = Math.max(1.2, this._raycastWorld(d, v3Scale(dir, 1 / Math.max(dist, 0.01)), dist) - 0.45); this.camPos = v3Add(d, v3Scale(dir, safe / Math.max(dist, 0.01))); this.camPos.x += sx; this.camPos.y += sy; }
+        return;
+      }
+      const p = this.player, w = INFANTRY_WEAPONS[p.weaponId], spd = Math.hypot(p.vx, p.vz);
+      this.currentFov = damp(this.currentFov, lerp(this.fovBase + (p.sliding ? 9 : clamp((spd - 12) * 0.8, 0, 10)), w.adsFov, p.adsAmount), 14, dt);
+      this.camYaw = p.yaw; this.camPitch = p.pitch; this.camRoll = damp(this.camRoll, p.sliding ? -0.07 : 0, 10, dt);
+      const hp = vec3(p.x, p.y + p.eyeHeight, p.z);
+      if (this.perspective === 'fps') this.camPos = vec3(hp.x + sx, hp.y + (p.onGround && !p.sliding && spd > 1 ? Math.sin(p.walkCycle) * 0.045 * lerp(1, 0.2, p.adsAmount) : 0) + sy, hp.z);
+      else {
+        const fw = forwardFromYawPitch(p.yaw, p.pitch), rt = rightFromYaw(p.yaw), bd = lerp(4.1, 2.4, p.adsAmount), sh = lerp(0.88, 0.64, p.adsAmount);
+        const des = vec3(hp.x - fw.x * bd + rt.x * sh, Math.max(p.y + 0.65, hp.y - fw.y * bd + 0.55), hp.z - fw.z * bd + rt.z * sh), ray = v3Sub(des, hp), dist = v3Len(ray);
+        const safe = Math.max(0.85, this._raycastWorld(hp, v3Scale(ray, 1 / Math.max(dist, 0.01)), dist) - 0.35); this.tpsCamDist = safe;
+        this.camPos = v3Add(hp, v3Scale(ray, safe / Math.max(dist, 0.01))); if (safe < 1.8) { this.camPos.x += rt.x * 0.28; this.camPos.z += rt.z * 0.28; this.camPos.y += 0.22; } this.camPos.x += sx; this.camPos.y += sy;
+      }
+    }
+    _raycastWorld(o, d, md) { let best = md; for (const b of this.map.boxes) { if (!b.collidable) continue; const t = rayIntersectAABB(o, d, b, best); if (t !== null && t < best) best = t; } return best; }
+    _lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * clamp(t, 0, 1); }
+
+    _renderScene(w, h, aspect) {
+      const r = this.renderer; r.beginFrame();
+      const fw = forwardFromYawPitch(this.camYaw, this.camPitch), rt = rightFromYaw(this.camYaw);
+      const up = { x: -rt.x * Math.sin(this.camRoll), y: Math.cos(this.camRoll), z: -rt.z * Math.sin(this.camRoll) };
+      const vp = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 320), mat4LookAt(this.camPos, v3Add(this.camPos, fw), up));
+      this.lastViewProj.set(vp);
+      if (this.state === 'menu' && this.lobbyTab === 'garage') {
+        const hy = 15.6 + Math.sin(this.time * 2.4) * 0.18;
+        r.pushBox(0, 14.3, 0, 3.2, 0.16, 3.2, 0.12, 0.18, 0.26, 0.9, TEX.METAL, 0.2, this.time * 0.4, 0, 0);
+        r.pushBox(0, 14.42, 0, 2.5, 0.06, 2.5, this.droneCfg.paint.accent[0], this.droneCfg.paint.accent[1], this.droneCfg.paint.accent[2], 0.55, TEX.SOLID, 1, -this.time * 0.6, 0, 0);
+        this._drawCustomDrone({ x: 0, y: hy, z: 0, yaw: this.time * 0.75, pitch: 0.06, roll: Math.sin(this.time * 1.4) * 0.09, rotorAngle: this.time * 38, shieldTimer: this.droneLoadout.core === 'nanorepair' ? 1 : 0, overdriveTimer: this.droneLoadout.core === 'overdrive' ? 1 : 0 }, this.droneCfg, true);
+      }
+      if (this.mode === 'drone' || (this.state === 'menu' && this.lobbyTab !== 'garage')) {
+        for (const rg of this.map.boostRings) { const act = rg.cooldown <= 0, col = act ? [0.15, 0.92, 0.98] : [0.45, 0.5, 0.55], rot = this.time * (act ? 1.2 : 0.25); for (let s = 0; s < 10; s++) { const a = (s / 10) * 6.283 + rot; r.pushBox(rg.x + Math.cos(a) * rg.radius, rg.y + Math.sin(a) * rg.radius, rg.z, 0.65, 0.65, 0.45, col[0], col[1], col[2], act ? 0.92 : 0.3, TEX.SOLID, act ? 0.9 : 0.1, 0, 0, a); } }
+      }
+      if (this.state !== 'menu' && this.mode === 'classic') {
+        if (this.player.alive && (this.perspective === 'tps' || this.killstreakDroneTimer > 0)) this._drawSoldier(this.player, 'player');
+        for (const bot of this.bots) if (bot.alive) this._drawSoldier(bot, 'enemy');
+        if (this.killstreakDroneTimer > 0 && this.drone.alive && this.perspective === 'tps') this._drawCustomDrone(this.drone, this.droneCfg, true);
+      }
+      if (this.state !== 'menu' && this.mode === 'drone') {
+        if (this.drone.alive && this.perspective === 'tps') this._drawCustomDrone(this.drone, this.droneCfg, true);
+        for (const ed of this.enemyDrones) if (ed.alive) this._drawBasicDrone(ed, ed.hurtFlash > 0 ? [1, 1, 1] : (ed.stunTimer > 0 ? [0.3, 0.85, 1] : DRONE_SPECS[ed.type].color), ed.type === 'gunship' ? 1.35 : (ed.type === 'interceptor' ? 0.85 : 1));
+      }
+      if (this.state !== 'menu') for (const p of this.net.peers.values()) { const s = p.smooth; if (!s?.alive) continue; if (s.isDrone) this._drawCustomDrone({ ...s, shieldTimer: s.shield ? 1 : 0 }, computeDroneConfig(s.droneLoadout), false); else this._drawSoldier(s, 'peer'); }
+      for (const m of this.missiles) { const yw = Math.atan2(m.vx, -m.vz), pt = Math.atan2(m.vy, Math.hypot(m.vx, m.vz)); r.pushBox(m.x, m.y, m.z, 0.22, 0.22, 0.95, 0.95, 0.95, 0.98, 1, TEX.SOLID, 0.3, yw, pt, 0); r.pushBox(m.x - m.vx * 0.015, m.y - m.vy * 0.015, m.z - m.vz * 0.015, 0.3, 0.3, 0.35, m.color[0], m.color[1], m.color[2], 0.9, TEX.SOLID, 1); }
+      for (const tr of this.tracers) r.pushBeam(tr.x1, tr.y1, tr.z1, tr.x2, tr.y2, tr.z2, tr.thickness, tr.color[0], tr.color[1], tr.color[2], clamp(tr.life / tr.maxLife, 0, 1), 1);
+      for (const pt of this.particles) { const a = clamp(pt.life / pt.maxLife, 0, 1), s = pt.size * (0.4 + 0.6 * a); r.pushBox(pt.x, pt.y, pt.z, s, s, s, pt.color[0], pt.color[1], pt.color[2], a, TEX.SOLID, pt.emissive || 0.7); }
+      for (const ew of this.empWaves) { const a = clamp(ew.life / ew.maxLife, 0, 1) * 0.42; r.pushBox(ew.x, ew.y, ew.z, ew.radius * 2, ew.radius * 0.35, ew.radius * 2, 0.2, 0.88, 1, a, TEX.SOLID, 1, this.time * 4, 0, 0); }
+      let vmProj = null;
+      if (this.state === 'playing' && !this.isPilotingDrone() && this.perspective === 'fps' && this.player.alive) { const wp = INFANTRY_WEAPONS[this.player.weaponId]; if (!(wp.scope && this.player.adsAmount > 0.72)) { this._drawFPSViewmodel(this.player, wp); vmProj = mat4Perspective(65 * DEG2RAD, aspect, 0.04, 15); } }
+      r.render(vp, this.camPos, this.map, this.camPitch, vmProj);
+    }
+    _drawSoldier(e, kind) {
+      const r = this.renderer, w = INFANTRY_WEAPONS[e.weaponId || 'ar'] || INFANTRY_WEAPONS.ar, hurt = (e.hurtFlash || 0) > 0;
+      const bc = hurt ? [1, 1, 1] : (kind === 'player' ? [0.18, 0.46, 0.74] : (kind === 'peer' ? [0.15, 0.62, 0.48] : [0.78, 0.24, 0.2]));
+      const tc = hurt ? [1, 1, 1] : (kind === 'player' ? [0.2, 0.86, 0.98] : (kind === 'peer' ? [0.25, 0.98, 0.65] : [1, 0.62, 0.18]));
+      const ls = Math.sin(e.walkCycle || 0) * 0.55, co = e.crouching ? -0.35 : 0, rt = rightFromYaw(e.yaw), fw = { x: Math.sin(e.yaw), z: -Math.cos(e.yaw) };
+      r.pushBox(e.x, Math.max(0.03, e.y + 0.03), e.z, 0.92, 0.04, 0.92, 0.05, 0.05, 0.07, 0.34, TEX.SOLID, 0);
+      r.pushBox(e.x - rt.x * 0.18, e.y + 0.36 + co * 0.3, e.z - rt.z * 0.18, 0.26, 0.72, 0.28, 0.18, 0.2, 0.24, 1, TEX.SOLID, 0, e.yaw, ls, 0);
+      r.pushBox(e.x + rt.x * 0.18, e.y + 0.36 + co * 0.3, e.z + rt.z * 0.18, 0.26, 0.72, 0.28, 0.18, 0.2, 0.24, 1, TEX.SOLID, 0, e.yaw, -ls, 0);
+      const ty = e.y + 1.05 + co;
+      r.pushBox(e.x, ty, e.z, 0.66, 0.72, 0.38, bc[0], bc[1], bc[2], 1, TEX.CONCRETE, 0, e.yaw, 0, 0);
+      r.pushBox(e.x + fw.x * 0.19, ty + 0.08, e.z + fw.z * 0.19, 0.42, 0.3, 0.08, tc[0], tc[1], tc[2], 1, TEX.SOLID, 0.35, e.yaw, 0, 0);
+      if (!(kind === 'player' && this.perspective === 'tps' && this.killstreakDroneTimer <= 0 && this.tpsCamDist < 1.35)) {
+        const hy = e.y + 1.66 + co;
+        r.pushBox(e.x, hy, e.z, 0.48, 0.48, 0.48, 0.92, 0.78, 0.66, 1, TEX.SOLID, 0, e.yaw, e.pitch * 0.4, 0);
+        r.pushBox(e.x, hy + 0.14, e.z, 0.52, 0.26, 0.52, 0.2, 0.24, 0.28, 1, TEX.METAL, 0, e.yaw, e.pitch * 0.4, 0);
+        r.pushBox(e.x + fw.x * 0.23, hy + 0.02, e.z + fw.z * 0.23, 0.4, 0.14, 0.08, tc[0], tc[1], tc[2], 1, TEX.SOLID, 0.85, e.yaw, e.pitch * 0.4, 0);
+      }
+      const wx = e.x + rt.x * 0.38 + fw.x * 0.38, wy = ty + 0.12, wz = e.z + rt.z * 0.38 + fw.z * 0.38;
+      r.pushBox(wx, wy, wz, 0.14, 0.18, w.bodyLen, w.color[0], w.color[1], w.color[2], 1, TEX.METAL, 0, e.yaw, e.pitch, 0);
+      r.pushBox(wx + fw.x * 0.35, wy + 0.02, wz + fw.z * 0.35, 0.08, 0.08, w.barrelLen * 0.7, 0.15, 0.17, 0.2, 1, TEX.SOLID, 0, e.yaw, e.pitch, 0);
+    }
+    _drawCustomDrone(d, cfg, isL) {
+      const r = this.renderer, f = cfg.frame, p = cfg.paint, prim = cfg.primary, ord = cfg.ordnance, sc = f.scale, yw = d.yaw, pt = d.tiltPitch || d.pitch * 0.35, rl = d.roll || 0;
+      const ac = d.hurtFlash > 0 ? [1, 1, 1] : p.accent, bc = d.hurtFlash > 0 ? [1, 1, 1] : p.body;
+      r.pushBox(d.x, d.y, d.z, f.bodyW, 0.26 * sc, f.bodyL, bc[0], bc[1], bc[2], 1, TEX.METAL, 0, yw, pt, rl);
+      if (f.id === 'titan') r.pushBox(d.x, d.y + 0.05, d.z, f.bodyW * 1.24, 0.22, f.bodyL * 0.65, bc[0] * 1.25, bc[1] * 1.25, bc[2] * 1.25, 1, TEX.CONCRETE, 0, yw, pt, rl);
+      r.pushBox(d.x, d.y + 0.14 * sc, d.z, f.bodyW * 0.62, 0.13 * sc, f.bodyL * 0.58, ac[0], ac[1], ac[2], 1, TEX.SOLID, 0.95, yw, pt, rl);
+      const cy = Math.cos(yw), sy = Math.sin(yw);
+      [0.25, 0.75, 1.25, 1.75].forEach((m, i) => {
+        const a = Math.PI * m, lx = Math.cos(a) * f.armDist, lz = Math.sin(a) * f.armDist, wx = d.x + cy * lx - sy * lz, wz = d.z + sy * lx + cy * lz, wy = d.y + 0.04 * sc;
+        r.pushBox((d.x + wx) * 0.5, wy, (d.z + wz) * 0.5, 0.14 * sc, 0.1 * sc, f.armDist * 1.15, 0.24, 0.28, 0.34, 1, TEX.SOLID, 0, yw + (i % 2 === 0 ? 0.78 : -0.78), 0, 0);
+        r.pushBox(wx, wy + 0.08 * sc, wz, 0.22 * sc, 0.18 * sc, 0.22 * sc, ac[0], ac[1], ac[2], 1, TEX.SOLID, 0.85, yw, 0, 0);
+        const sp = (d.rotorAngle || 0) * (i % 2 === 0 ? 1 : -1) + i;
+        r.pushBox(wx, wy + 0.2 * sc, wz, 0.98 * sc, 0.03 * sc, 0.14 * sc, 0.88, 0.95, 1, 0.58, TEX.SOLID, 0.65, sp, 0, 0);
+        r.pushBox(wx, wy + 0.2 * sc, wz, 0.14 * sc, 0.03 * sc, 0.98 * sc, 0.88, 0.95, 1, 0.58, TEX.SOLID, 0.65, sp, 0, 0);
+      });
+      const fw = forwardFromYawPitch(yw, 0), rt = rightFromYaw(yw);
+      if (prim.id === 'railgun') {
+        r.pushBox(d.x + fw.x * 0.82 * sc, d.y - 0.16 * sc, d.z + fw.z * 0.82 * sc, 0.16 * sc, 0.16 * sc, 1.15 * sc, 0.18, 0.22, 0.28, 1, TEX.METAL, 0, yw, d.pitch * 0.4, 0);
+        r.pushBox(d.x + fw.x * 0.92 * sc, d.y - 0.16 * sc, d.z + fw.z * 0.92 * sc, 0.08 * sc, 0.06 * sc, 1.05 * sc, 0.45, 0.88, 1, 1, TEX.SOLID, 1, yw, d.pitch * 0.4, 0);
+      } else if (prim.id === 'gatling') {
+        r.pushBox(d.x + fw.x * 0.65 * sc, d.y - 0.18 * sc, d.z + fw.z * 0.65 * sc, 0.3 * sc, 0.26 * sc, 0.72 * sc, 0.24, 0.24, 0.26, 1, TEX.METAL, 0, yw, d.pitch * 0.4, this.time * 10);
+        r.pushBox(d.x + fw.x * 0.88 * sc, d.y - 0.18 * sc, d.z + fw.z * 0.88 * sc, 0.22 * sc, 0.22 * sc, 0.14 * sc, 1, 0.68, 0.18, 1, TEX.SOLID, 0.85, yw, d.pitch * 0.4, 0);
+      } else { [-0.28, 0.28].forEach((s) => r.pushBox(d.x + fw.x * 0.56 * sc + rt.x * s * sc, d.y - 0.15 * sc, d.z + fw.z * 0.56 * sc + rt.z * s * sc, 0.12 * sc, 0.12 * sc, 0.56 * sc, 0.18, 0.22, 0.28, 1, TEX.METAL, 0, yw, d.pitch * 0.4, 0)); }
+      [-0.48, 0.48].forEach((s) => r.pushBox(d.x + rt.x * s * sc, d.y - 0.14 * sc, d.z + rt.z * s * sc, 0.18 * sc, 0.16 * sc, (ord.id === 'swarm' ? 0.58 : 0.42) * sc, ord.color[0], ord.color[1], ord.color[2], 1, TEX.SOLID, 0.55, yw, pt, rl));
+      if ((d.shieldTimer || 0) > 0) r.pushBox(d.x, d.y, d.z, 2.2 * sc, 1.3 * sc, 2.2 * sc, 0.2, 0.96, 0.68, 0.22, TEX.SOLID, 0.95, this.time * 2, 0, 0);
+      if ((d.overdriveTimer || 0) > 0) r.pushBox(d.x - fw.x * 0.72 * sc, d.y, d.z - fw.z * 0.72 * sc, 0.45 * sc, 0.3 * sc, 0.55 * sc, 1, 0.78, 0.18, 0.78, TEX.SOLID, 1, yw, pt, rl);
+      if (isL && (d.muzzleFlash || 0) > 0.1) r.pushBox(d.x + fw.x * 0.95 * sc, d.y - 0.14 * sc, d.z + fw.z * 0.95 * sc, 0.3, 0.3, 0.3, prim.tracerCol[0], prim.tracerCol[1], prim.tracerCol[2], 0.9, TEX.SOLID, 1);
+    }
+    _drawBasicDrone(d, ac, sc = 1) {
+      const r = this.renderer, yw = d.yaw, pt = d.pitch * 0.35, rl = d.roll || 0;
+      r.pushBox(d.x, d.y, d.z, 0.82 * sc, 0.26 * sc, 1.05 * sc, 0.18, 0.21, 0.26, 1, TEX.METAL, 0, yw, pt, rl);
+      r.pushBox(d.x, d.y + 0.14 * sc, d.z, 0.5 * sc, 0.12 * sc, 0.62 * sc, ac[0], ac[1], ac[2], 1, TEX.SOLID, 0.95, yw, pt, rl);
+      const ad = 0.82 * sc, cy = Math.cos(yw), sy = Math.sin(yw);
+      [0.25, 0.75, 1.25, 1.75].forEach((m, i) => {
+        const a = Math.PI * m, lx = Math.cos(a) * ad, lz = Math.sin(a) * ad, wx = d.x + cy * lx - sy * lz, wz = d.z + sy * lx + cy * lz, wy = d.y + 0.04 * sc;
+        r.pushBox((d.x + wx) * 0.5, wy, (d.z + wz) * 0.5, 0.14 * sc, 0.1 * sc, ad * 1.15, 0.24, 0.28, 0.34, 1, TEX.SOLID, 0, yw + (i % 2 === 0 ? 0.78 : -0.78), 0, 0);
+        r.pushBox(wx, wy + 0.08 * sc, wz, 0.22 * sc, 0.18 * sc, 0.22 * sc, ac[0], ac[1], ac[2], 1, TEX.SOLID, 0.8, yw, 0, 0);
+        const sp = d.rotorAngle * (i % 2 === 0 ? 1 : -1) + i;
+        r.pushBox(wx, wy + 0.2 * sc, wz, 0.96 * sc, 0.03 * sc, 0.14 * sc, 0.88, 0.95, 1, 0.58, TEX.SOLID, 0.65, sp, 0, 0);
+        r.pushBox(wx, wy + 0.2 * sc, wz, 0.14 * sc, 0.03 * sc, 0.96 * sc, 0.88, 0.95, 1, 0.58, TEX.SOLID, 0.65, sp, 0, 0);
+      });
+    }
+    _drawFPSViewmodel(p, w) {
+      const r = this.renderer, spd = Math.hypot(p.vx, p.vz), bx = p.onGround && !p.sliding && spd > 1 ? Math.cos(p.walkCycle * 0.5) * 0.022 * lerp(1, 0.15, p.adsAmount) : 0, by = p.onGround && !p.sliding && spd > 1 ? Math.abs(Math.sin(p.walkCycle * 0.5)) * 0.024 * lerp(1, 0.15, p.adsAmount) : 0;
+      const dip = p.reloading ? Math.sin((1 - p.reloadTimer / w.reloadTime) * Math.PI) * 0.35 : 0, kz = p.recoilKick * 0.12, kp = p.recoilKick * 0.18;
+      const gx = lerp(0.3, 0, p.adsAmount) + bx, gy = lerp(-0.27, -0.17, p.adsAmount) - by - dip, gz = lerp(-0.62, -0.46, p.adsAmount) + kz;
+      r.pushViewmodelBox(gx, gy, gz, 0.13, 0.16, w.bodyLen, w.color[0], w.color[1], w.color[2], 1, TEX.METAL, 0, 0, kp, 0);
+      r.pushViewmodelBox(gx, gy + 0.09, gz - 0.04, 0.06, 0.035, w.bodyLen * 0.78, w.accent[0], w.accent[1], w.accent[2], 1, TEX.SOLID, 0.65, 0, kp, 0);
+      r.pushViewmodelBox(gx, gy + 0.025, gz - w.bodyLen * 0.5 - w.barrelLen * 0.35, 0.065, 0.065, w.barrelLen * 0.75, 0.16, 0.18, 0.21, 1, TEX.METAL, 0, 0, kp, 0);
+      r.pushViewmodelBox(gx, gy - 0.13, gz - 0.05, 0.07, 0.18, 0.11, 0.14, 0.16, 0.19, 1, TEX.SOLID, 0, 0, kp + 0.15, 0);
+      if (w.scope) r.pushViewmodelBox(gx, gy + 0.135, gz - 0.04, 0.075, 0.075, 0.32, 0.14, 0.16, 0.18, 1, TEX.METAL, 0, 0, kp, 0);
+      else r.pushViewmodelBox(gx, gy + 0.115, gz + 0.08, 0.05, 0.045, 0.08, 0.18, 0.22, 0.26, 1, TEX.SOLID, 0, 0, kp, 0);
+      if (p.muzzleFlash > 0.22) { const mfz = gz - w.bodyLen * 0.5 - w.barrelLen * 0.78, s = 0.2 * p.muzzleFlash; r.pushViewmodelBox(gx, gy + 0.025, mfz, s, 0.035, 0.04, 1, 0.9, 0.35, 0.92, TEX.SOLID, 1, 0, 0, this.time * 35); r.pushViewmodelBox(gx, gy + 0.025, mfz, 0.035, s, 0.04, 1, 0.95, 0.55, 0.92, TEX.SOLID, 1, 0, 0, this.time * 35); }
+    }
+
+    _renderHUD(w, h) {
+      const ctx = this.hudCtx; ctx.clearRect(0, 0, w, h); if (this.state !== 'playing') return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), cx = w * 0.5, cy = h * 0.5;
+      if (this.damageFlash > 0.01) { const g = ctx.createRadialGradient(cx, cy, h * 0.22, cx, cy, h * 0.72); g.addColorStop(0, 'rgba(239,68,68,0)'); g.addColorStop(1, `rgba(239,68,68,${this.damageFlash * 0.48})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+      if (this.empFlash > 0.01) { ctx.fillStyle = `rgba(34,211,238,${this.empFlash * 0.18})`; ctx.fillRect(0, 0, w, h); }
+      const scoped = !this.isPilotingDrone() && this.perspective === 'fps' && this.player && INFANTRY_WEAPONS[this.player.weaponId].scope && this.player.adsAmount > 0.72;
+      if (scoped) this._drawSniperScope(ctx, w, h, dpr);
+      if (this.isPilotingDrone()) this._drawFPVAvionics(ctx, w, h, dpr);
+      if (this.mode === 'classic') this._drawEnemyBars(ctx, w, h, dpr);
+      ctx.save(); ctx.font = `700 ${15 * dpr}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      for (const ft of this.floatingTexts) { const sc = projectToScreen(ft, this.lastViewProj, w, h); if (!sc || !sc.inView) continue; ctx.globalAlpha = clamp(ft.life * 1.6, 0, 1); ctx.fillStyle = '#0f172a'; ctx.fillText(ft.text, sc.x + 1.5, sc.y + 1.5); ctx.fillStyle = ft.color; ctx.fillText(ft.text, sc.x, sc.y); }
+      ctx.restore();
+      for (const ind of this.damageIndicators) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(ind.angle); ctx.strokeStyle = `rgba(239,68,68,${clamp(ind.life / ind.maxLife, 0, 1) * 0.9})`; ctx.lineWidth = 6 * dpr; ctx.beginPath(); ctx.arc(0, 0, 95 * dpr, -1.93, -1.21); ctx.stroke(); ctx.restore(); }
+      if (!scoped) this._drawCrosshair(ctx, cx, cy, dpr);
+      if (this.banner.timer > 0) { ctx.save(); ctx.globalAlpha = clamp(this.banner.timer * 2.5, 0, 1); ctx.textAlign = 'center'; ctx.font = `800 ${24 * dpr}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fillText(this.banner.text, cx + 2, h * 0.24 + 2); ctx.fillStyle = this.banner.color; ctx.fillText(this.banner.text, cx, h * 0.24); if (this.banner.sub) { ctx.font = `600 ${13 * dpr}px system-ui, sans-serif`; ctx.fillStyle = '#f8fafc'; ctx.fillText(this.banner.sub, cx, h * 0.24 + 24 * dpr); } ctx.restore(); }
+      this._drawMinimap(ctx, dpr);
+    }
+    _drawSniperScope(ctx, w, h, dpr) { const cx = w * 0.5, cy = h * 0.5, rad = Math.min(w, h) * 0.42; ctx.save(); ctx.fillStyle = 'rgba(8,11,16,0.96)'; ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.arc(cx, cy, rad, 0, 6.283, true); ctx.fill(); ctx.strokeStyle = 'rgba(15,23,42,0.9)'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(cx - rad, cy); ctx.lineTo(cx + rad, cy); ctx.moveTo(cx, cy - rad); ctx.lineTo(cx, cy + rad); ctx.stroke(); ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, 3 * dpr, 0, 6.283); ctx.fill(); ctx.restore(); }
+    _drawFPVAvionics(ctx, w, h, dpr) {
+      const d = this.drone; if (!d) return; const cx = w * 0.5, cy = h * 0.5, hc = 'rgba(56,235,210,0.85)';
+      ctx.save(); ctx.strokeStyle = 'rgba(56,235,210,0.45)'; ctx.lineWidth = 2 * dpr;
+      const pad = 28 * dpr, bl = 26 * dpr;
+      [[pad, pad, 1, 1], [w - pad, pad, -1, 1], [pad, h - pad, 1, -1], [w - pad, h - pad, -1, -1]].forEach(([x, y, sx, sy]) => { ctx.beginPath(); ctx.moveTo(x, y + sy * bl); ctx.lineTo(x, y); ctx.lineTo(x + sx * bl, y); ctx.stroke(); });
+      if (this.perspective === 'fps') {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(-d.roll); const pp = d.pitch * RAD2DEG * 4.2 * dpr;
+        ctx.strokeStyle = 'rgba(56,235,210,0.55)'; ctx.lineWidth = 1.6 * dpr; ctx.font = `600 ${11 * dpr}px monospace`; ctx.fillStyle = hc;
+        ctx.beginPath(); ctx.moveTo(-110 * dpr, pp); ctx.lineTo(-42 * dpr, pp); ctx.moveTo(42 * dpr, pp); ctx.lineTo(110 * dpr, pp); ctx.stroke();
+        [-30, -15, 15, 30].forEach((deg) => { const y = pp - deg * 4.2 * dpr; if (Math.abs(y) > h * 0.3) return; ctx.beginPath(); ctx.moveTo(-58 * dpr, y); ctx.lineTo(-32 * dpr, y); ctx.moveTo(32 * dpr, y); ctx.lineTo(58 * dpr, y); ctx.stroke(); ctx.fillText(`${deg > 0 ? '+' : ''}${deg}`, 64 * dpr, y + 4 * dpr); });
+        ctx.restore();
+      }
+      const hdg = ((d.yaw * RAD2DEG) % 360 + 360) % 360, tw = 240 * dpr, ty = 84 * dpr;
+      ctx.fillStyle = 'rgba(15,23,42,0.45)'; ctx.fillRect(cx - tw * 0.5, ty - 12 * dpr, tw, 24 * dpr);
+      ctx.strokeStyle = hc; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); ctx.moveTo(cx - tw * 0.5, ty + 12 * dpr); ctx.lineTo(cx + tw * 0.5, ty + 12 * dpr); ctx.stroke();
+      ctx.font = `700 ${11 * dpr}px monospace`; ctx.textAlign = 'center';
+      const card = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+      for (let deg = 0; deg < 360; deg += 15) { const diff = ((deg - hdg + 540) % 360) - 180; if (Math.abs(diff) > 55) continue; ctx.fillStyle = card[deg] ? '#38bdf8' : hc; ctx.fillText(card[deg] || `${deg}`, cx + (diff / 55) * (tw * 0.48), ty + 4 * dpr); }
+      ctx.font = `700 ${12 * dpr}px monospace`; ctx.fillStyle = hc;
+      ctx.textAlign = 'right'; ctx.fillText(`SPD ${String(Math.round(Math.hypot(d.vx, d.vy, d.vz) * 3.6)).padStart(3, '0')} KM/H`, cx - 145 * dpr, cy + 4 * dpr);
+      ctx.textAlign = 'left'; ctx.fillText(`ALT ${String(Math.round(d.y)).padStart(2, '0')} M`, cx + 145 * dpr, cy + 4 * dpr);
+      const drawB = (t, name, py, isP) => {
+        const sc = projectToScreen(vec3(t.x, py, t.z), this.lastViewProj, w, h); if (!sc || !sc.inView) return;
+        const dist = Math.round(v3Dist(d, vec3(t.x, py, t.z))), isL = t === this.lockTarget, lk = isL && this.lockProgress >= 0.99, sz = clamp((240 / Math.max(dist, 6)) * dpr, 16 * dpr, 44 * dpr);
+        ctx.save(); ctx.translate(sc.x, sc.y); if (isL) ctx.rotate(this.lockProgress * 0.785); ctx.strokeStyle = lk ? '#ef4444' : (isL ? '#fbbf24' : (isP ? '#34d399' : 'rgba(248,113,113,0.72)')); ctx.lineWidth = (isL ? 2.5 : 1.6) * dpr; ctx.strokeRect(-sz * 0.5, -sz * 0.5, sz, sz); ctx.restore();
+        ctx.font = `700 ${10.5 * dpr}px monospace`; ctx.textAlign = 'center'; ctx.fillStyle = lk ? '#ef4444' : (isP ? '#34d399' : '#f8fafc'); ctx.fillText(`${name} ${dist}m`, sc.x, sc.y - sz * 0.5 - 6 * dpr);
+        if (lk) { ctx.fillStyle = '#ef4444'; ctx.fillText('LOCKED [RMB]', sc.x, sc.y + sz * 0.5 + 14 * dpr); }
+        const bw = 36 * dpr, bh = 4 * dpr; ctx.fillStyle = 'rgba(15,23,42,0.7)'; ctx.fillRect(sc.x - bw * 0.5, sc.y - sz * 0.5 - 20 * dpr, bw, bh); ctx.fillStyle = isP ? '#34d399' : '#ef4444'; ctx.fillRect(sc.x - bw * 0.5, sc.y - sz * 0.5 - 20 * dpr, bw * clamp(t.hp / Math.max(t.maxHp, 1), 0, 1), bh);
+      };
+      for (const t of (this.mode === 'drone' ? this.enemyDrones : this.bots)) if (t.alive) drawB(t, t.name, this.mode === 'drone' ? t.y : t.y + 1, false);
+      for (const p of this.net.peers.values()) if (p.smooth?.alive) drawB(p.smooth, `[P] ${p.name}`, p.smooth.isDrone ? p.smooth.y : p.smooth.y + 1, true);
+      ctx.restore();
+    }
+    _drawEnemyBars(ctx, w, h, dpr) {
+      const drawT = (e, name, col) => {
+        const to = v3Sub(vec3(e.x, e.y + 1.55, e.z), this.camPos), dist = v3Len(to);
+        if (dist > 58 || dist < 0.5 || this._raycastWorld(this.camPos, v3Scale(to, 1 / dist), dist) < dist - 0.8) return;
+        const sc = projectToScreen(vec3(e.x, e.y + 2.22, e.z), this.lastViewProj, w, h); if (!sc || !sc.inView) return;
+        const bw = 42 * dpr, bh = 5 * dpr; ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fillRect(sc.x - bw * 0.5, sc.y, bw, bh);
+        ctx.fillStyle = col; ctx.fillRect(sc.x - bw * 0.5, sc.y, bw * clamp(e.hp / Math.max(e.maxHp, 1), 0, 1), bh);
+        ctx.font = `700 ${10 * dpr}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc'; ctx.fillText(name, sc.x, sc.y - 4 * dpr);
+      };
+      for (const b of this.bots) if (b.alive) drawT(b, b.name, '#ef4444');
+      for (const p of this.net.peers.values()) if (p.smooth?.alive) drawT(p.smooth, `[P] ${p.name}`, '#34d399');
+    }
+    _drawCrosshair(ctx, cx, cy, dpr) {
+      const g = (6 + this.crosshairSpread * 0.45) * dpr, l = 9 * dpr, c = this.isPilotingDrone() ? '#2dd4bf' : '#ffffff';
+      const fn = () => { ctx.beginPath(); ctx.moveTo(cx - g - l, cy); ctx.lineTo(cx - g, cy); ctx.moveTo(cx + g, cy); ctx.lineTo(cx + g + l, cy); ctx.moveTo(cx, cy - g - l); ctx.lineTo(cx, cy - g); ctx.moveTo(cx, cy + g); ctx.lineTo(cx, cy + g + l); ctx.stroke(); };
+      ctx.save(); ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 4 * dpr; fn(); ctx.strokeStyle = c; ctx.lineWidth = 2 * dpr; fn(); ctx.fillStyle = c; ctx.fillRect(cx - 1.5 * dpr, cy - 1.5 * dpr, 3 * dpr, 3 * dpr);
+      if (this.hitmarker.timer > 0) { const a = clamp(this.hitmarker.timer / 0.22, 0, 1), hm = 10 * dpr; ctx.strokeStyle = this.hitmarker.kill ? `rgba(239,68,68,${a})` : (this.hitmarker.headshot ? `rgba(251,191,36,${a})` : `rgba(255,255,255,${a})`); ctx.lineWidth = 2.6 * dpr; ctx.beginPath(); ctx.moveTo(cx - hm, cy - hm); ctx.lineTo(cx - 4 * dpr, cy - 4 * dpr); ctx.moveTo(cx + hm, cy - hm); ctx.lineTo(cx + 4 * dpr, cy - 4 * dpr); ctx.moveTo(cx - hm, cy + hm); ctx.lineTo(cx - 4 * dpr, cy + 4 * dpr); ctx.moveTo(cx + hm, cy + hm); ctx.lineTo(cx + 4 * dpr, cy + 4 * dpr); ctx.stroke(); }
+      ctx.restore();
+    }
+    _drawMinimap(ctx, dpr) {
+      const sz = 136 * dpr, ox = 16 * dpr, oy = 16 * dpr, sc = sz / (this.map.halfSize * 2);
+      const tx = (x) => ox + (x + this.map.halfSize) * sc, tz = (z) => oy + (z + this.map.halfSize) * sc;
+      ctx.save(); ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr; ctx.fillRect(ox, oy, sz, sz); ctx.strokeRect(ox, oy, sz, sz);
+      ctx.fillStyle = 'rgba(148,163,184,0.38)'; for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < 90 && b.d < 90) ctx.fillRect(tx(b.minX), tz(b.minZ), Math.max(2, b.w * sc), Math.max(2, b.d * sc));
+      if (this.mode === 'drone') for (const rg of this.map.boostRings) if (rg.cooldown <= 0) { ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(tx(rg.x), tz(rg.z), 3.5 * dpr, 0, 6.283); ctx.stroke(); }
+      for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) if (e.alive) { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(tx(e.x), tz(e.z), 3.2 * dpr, 0, 6.283); ctx.fill(); }
+      for (const p of this.net.peers.values()) if (p.smooth?.alive) { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(tx(p.smooth.x), tz(p.smooth.z), 3.8 * dpr, 0, 6.283); ctx.fill(); }
+      const act = this.isPilotingDrone() ? this.drone : this.player;
+      if (act?.alive) { const px = tx(act.x), pz = tz(act.z); ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.beginPath(); ctx.moveTo(px, pz); ctx.arc(px, pz, 22 * dpr, act.yaw - 2.09, act.yaw - 1.05); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(px, pz, 4 * dpr, 0, 6.283); ctx.fill(); }
+      ctx.restore();
+    }
+    _updateDOMHUD() {
+      this.dom.hudTimer.textContent = `${String(Math.floor(this.matchTime / 60)).padStart(2, '0')}:${String(Math.floor(this.matchTime % 60)).padStart(2, '0')}`;
+      this.dom.hudScore.textContent = `${this.score}`; this.dom.hudKD.textContent = `${this.kills} / ${this.deaths}`;
+      const isD = this.isPilotingDrone();
+      this.dom.hudModeChip.textContent = isD ? `${this.droneCfg.frame.name} · ${this.perspective.toUpperCase()}` : `经典对战 · ${this.perspective.toUpperCase()}`;
+      if (isD && this.drone) {
+        const d = this.drone, c = this.droneCfg;
+        this.dom.hpFill.style.width = `${clamp((d.hp / d.maxHp) * 100, 0, 100)}%`; this.dom.hpText.textContent = `${Math.ceil(d.hp)}`;
+        this.dom.subBarLabel.textContent = this.killstreakDroneTimer > 0 ? `无人机剩余 ${Math.ceil(this.killstreakDroneTimer)}s` : (d.overdriveTimer > 0 ? `量子过载 ${d.overdriveTimer.toFixed(1)}s` : (d.shieldTimer > 0 ? `纳米护盾 ${d.shieldTimer.toFixed(1)}s` : '氮气 BOOST'));
+        this.dom.subBarFill.style.width = `${d.overdriveTimer > 0 ? 100 : d.boost}%`;
+        this.dom.speedVal.textContent = `${Math.round(Math.hypot(d.vx, d.vy, d.vz) * 3.6)} KM/H`;
+        this.dom.weaponName.textContent = d.overheated ? '武器过热冷却中...' : `${c.primary.name} + ${c.ordnance.short}`;
+        this.dom.ammoMain.textContent = d.overheated ? 'COOL' : `${Math.round(100 - d.heat)}%`;
+        this.dom.ammoSub.textContent = `${c.ordnance.short} ${d.missiles}/${c.ordnance.maxAmmo} · ${c.core.name.slice(0, 4)} ${d.coreCooldown > 0 ? Math.ceil(d.coreCooldown) + 's' : '[E]'}`;
+      } else if (this.player) {
+        const p = this.player, w = INFANTRY_WEAPONS[p.weaponId];
+        this.dom.hpFill.style.width = `${clamp((p.hp / p.maxHp) * 100, 0, 100)}%`; this.dom.hpText.textContent = `${Math.ceil(p.hp)}`;
+        this.dom.subBarLabel.textContent = this.droneStreakReady ? '连杀奖励：按 Q 召唤改装无人机！' : `无人机连杀充能 (${this.streak % 3}/3)`;
+        this.dom.subBarFill.style.width = `${this.droneStreakReady ? 100 : ((this.streak % 3) / 3) * 100}%`;
+        this.dom.speedVal.textContent = `${Math.round(Math.hypot(p.vx, p.vz) * 10)} SPD`;
+        this.dom.weaponName.textContent = w.name; this.dom.ammoMain.textContent = p.reloading ? '换弹中' : `${p.ammo}`;
+        this.dom.ammoSub.textContent = `/ ${w.magSize}  [1-4 切枪 · V 视角]`;
+      }
+    }
+    _updateKillFeedDOM() { this.dom.killFeed.innerHTML = this.killFeed.map((i) => `<div class="kf-row ${i.isPlayer ? 'kf-you' : ''}"><span class="kf-k">${i.killer}</span><span class="kf-w">[${i.weaponLabel}]</span><span class="kf-v">${i.victim}</span></div>`).join(''); }
+    _updateControlBadge() { this.dom.controlBadge.textContent = this.pointerLocked ? '鼠标已锁定 (ESC 暂停 · V 切FPS/TPS)' : '光标自由转向模式 (点击画面锁定鼠标 · 方向键/边缘可360°转向 · V切视角)'; this.dom.controlBadge.classList.toggle('fallback', !this.pointerLocked); }
+    _syncMenuUI() {
+      this.dom.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === this.mode));
+      this.dom.mapBtns.forEach((b) => b.classList.toggle('active', b.dataset.map === this.mapId));
+      this.dom.perspBtns.forEach((b) => b.classList.toggle('active', b.dataset.persp === this.perspective));
+      this.dom.weaponBtns.forEach((b) => b.classList.toggle('active', b.dataset.weapon === this.weaponId));
+      this.dom.loadoutSection.style.opacity = this.mode === 'classic' ? '1' : '0.45'; this.dom.loadoutSection.style.pointerEvents = this.mode === 'classic' ? 'auto' : 'none';
+    }
+    _updateOverlayVisibility() {
+      this.dom.menuOverlay.classList.toggle('hidden', this.state !== 'menu'); this.dom.pauseOverlay.classList.toggle('hidden', this.state !== 'paused');
+      this.dom.gameoverOverlay.classList.toggle('hidden', this.state !== 'gameover'); this.dom.hudLayer.classList.toggle('hidden', this.state !== 'playing');
+      this.dom.scoreboardModal.classList.add('hidden'); this._updateControlBadge(); this._onPeerChange();
+    }
+    _renderScoreboard() {
+      const rows = [{ name: `${this.net.playerName} (你)`, score: this.score, kills: this.kills, deaths: this.deaths, cls: 'sb-you' }];
+      for (const p of this.net.peers.values()) rows.push({ name: `[在线] ${p.name}`, score: p.score || 0, kills: p.kills || 0, deaths: p.deaths || 0, cls: 'sb-peer' });
+      for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) rows.push({ name: e.name, score: e.score || 0, kills: e.kills, deaths: e.deaths, cls: '' });
+      rows.sort((a, b) => b.score - a.score);
+      this.dom.scoreboardBody.innerHTML = rows.map((r, i) => `<tr class="${r.cls}"><td>#${i + 1}</td><td>${r.name}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.score}</td></tr>`).join('');
+    }
+    _finishMatch() {
+      this.state = 'gameover'; this.audio.updateDroneHum(false); if (document.pointerLockElement) document.exitPointerLock();
+      this.dom.endScore.textContent = `${this.score}`; this.dom.endKills.textContent = `${this.kills}`;
+      this.dom.endKD.textContent = this.deaths > 0 ? (this.kills / this.deaths).toFixed(2) : this.kills.toFixed(2);
+      this.dom.endAcc.textContent = `${this.shotsFired > 0 ? Math.round((this.shotsHit / this.shotsFired) * 100) : 0}%`;
+      this.dom.endStreak.textContent = `${this.bestStreak}`; this.dom.endTitle.textContent = this.score >= SCORE_LIMIT ? 'VICTORY · 战术制霸!' : 'MATCH COMPLETE · 对局结束';
+      this._updateOverlayVisibility();
+    }
+  }
+
+  const $ = (id) => document.getElementById(id);
+  window.voxelGame = new VoxelStrikeGame({
+    glCanvas: $('gl-canvas'), hudCanvas: $('hud-canvas'), hudLayer: $('hud-layer'),
+    hudTimer: $('hud-timer'), hudScore: $('hud-score'), hudKD: $('hud-kd'), hudModeChip: $('hud-mode-chip'), hudNetChip: $('hud-net-chip'),
+    controlBadge: $('control-badge'), killFeed: $('kill-feed'), hpText: $('hp-text'), hpFill: $('hp-fill'), speedVal: $('speed-val'),
+    subBarWrap: $('sub-bar-wrap'), subBarLabel: $('sub-bar-label'), subBarFill: $('sub-bar-fill'),
+    weaponName: $('weapon-name'), ammoMain: $('ammo-main'), ammoSub: $('ammo-sub'),
+    scoreboardModal: $('scoreboard-modal'), scoreboardBody: $('scoreboard-body'),
+    menuOverlay: $('menu-overlay'), pauseOverlay: $('pause-overlay'), gameoverOverlay: $('gameover-overlay'), loadoutSection: $('loadout-section'),
+    tabBtns: [...document.querySelectorAll('[data-tab]')], panePlay: $('pane-play'), paneGarage: $('pane-garage'), paneMultiplayer: $('pane-multiplayer'), lobbyNetPill: $('lobby-net-pill'),
+    modeBtns: [...document.querySelectorAll('[data-mode]')], mapBtns: [...document.querySelectorAll('[data-map]')], perspBtns: [...document.querySelectorAll('[data-persp]')], weaponBtns: [...document.querySelectorAll('[data-weapon]')],
+    garageOpts: [...document.querySelectorAll('.garage-opt')],
+    statArmorVal: $('stat-armor-val'), statArmorBar: $('stat-armor-bar'), statSpeedVal: $('stat-speed-val'), statSpeedBar: $('stat-speed-bar'),
+    statFireVal: $('stat-fire-val'), statFireBar: $('stat-fire-bar'), statAgilityVal: $('stat-agility-val'), statAgilityBar: $('stat-agility-bar'), btnLaunchDrone: $('btn-launch-drone'),
+    netStatusBox: $('net-status-box'), netName: $('net-name'), netRoom: $('net-room'), netFillBots: $('net-fill-bots'), netWsUrl: $('net-ws-url'), rtcCode: $('rtc-code'),
+    btnNetLocal: $('btn-net-local'), btnNetWs: $('btn-net-ws'), btnNetDisconnect: $('btn-net-disconnect'),
+    btnRtcOffer: $('btn-rtc-offer'), btnRtcJoin: $('btn-rtc-join'), btnRtcAnswer: $('btn-rtc-answer'), btnRtcCopy: $('btn-rtc-copy'), btnNetDeploy: $('btn-net-deploy'),
+    sensSlider: $('sens-slider'), sensValue: $('sens-value'),
+    btnStart: $('btn-start'), btnResume: $('btn-resume'), btnRestart: $('btn-restart'), btnToMenu: $('btn-to-menu'),
+    btnPlayAgain: $('btn-play-again'), btnEndMenu: $('btn-end-menu'), btnTogglePersp: $('btn-toggle-persp'), btnSwitchModePause: $('btn-switch-mode-pause'),
+    endTitle: $('end-title'), endScore: $('end-score'), endKills: $('end-kills'), endKD: $('end-kd'), endAcc: $('end-acc'), endStreak: $('end-streak'),
+  });
+})();
+  </script>
+</body>
+</html>

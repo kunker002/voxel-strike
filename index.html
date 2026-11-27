@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOXEL STRIKE 像素突击 — FPS / TPS · FPV 无人机改装 · WebSocket/WebRTC 联机</title>
+  <meta name="description" content="纯前端 WebGL 3D FPS/第三人称射击游戏，支持 4 大地图、FPV 无人机深度改装库与 WebSocket/WebRTC 联机对战。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="hud-canvas"></canvas>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud-layer" class="hidden">
+      <div class="hud-top">
+        <div class="hud-stat">
+          <span class="hud-stat-label">TIME</span>
+          <span id="hud-timer" class="hud-stat-val">03:00</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-stat-label">SCORE</span>
+          <span id="hud-score" class="hud-stat-val">0</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-stat-label">K / D</span>
+          <span id="hud-kd" class="hud-stat-val">0 / 0</span>
+        </div>
+        <div id="hud-mode-chip" class="hud-mode-chip">经典对战 · FPS</div>
+        <div id="hud-net-chip" class="hud-mode-chip hidden" style="background:rgba(16,185,129,0.22);color:#34d399;">在线 1人</div>
+      </div>
+
+      <div id="control-badge" class="control-badge">点击画面锁定鼠标 · V 切换 FPS/TPS</div>
+      <div id="kill-feed" class="kill-feed"></div>
+
+      <div class="hud-bottom-left">
+        <div class="hp-row">
+          <div><span class="hud-stat-label">HP </span><span id="hp-text" class="hp-num">100</span></div>
+          <div id="speed-val" class="speed-val">0 SPD</div>
+        </div>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill-hp"></div></div>
+        <div id="sub-bar-wrap" class="sub-bar-wrap">
+          <div id="sub-bar-label" class="sub-bar-label">连杀充能</div>
+          <div class="bar-track"><div id="sub-bar-fill" class="bar-fill-sub"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div id="weapon-name" class="weapon-name">突击步枪 MK-4</div>
+        <div class="ammo-line">
+          <span id="ammo-main" class="ammo-main">30</span>
+          <span id="ammo-sub" class="ammo-sub">/ 30</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCOREBOARD (TAB) -->
+    <div id="scoreboard-modal" class="scoreboard-modal hidden">
+      <div class="section-label">实时战绩榜 (按住 TAB 查看)</div>
+      <table class="sb-table">
+        <thead>
+          <tr><th>排名</th><th>玩家 / 机体</th><th>击杀</th><th>阵亡</th><th>积分</th></tr>
+        </thead>
+        <tbody id="scoreboard-body"></tbody>
+      </table>
+    </div>
+
+    <!-- MAIN LOBBY MENU -->
+    <div id="menu-overlay" class="overlay">
+      <div class="panel">
+        <div class="brand-header">
+          <h1 class="brand-title">VOXEL <span>STRIKE</span> // 像素突击 2.1</h1>
+          <div class="brand-sub">8 地图 · 无人机深度改装 · WebSocket / WebRTC 联机对战</div>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="play" id="tab-play">快速开战</button>
+          <button class="tab-btn" data-tab="garage" id="tab-garage">无人机改装库 (3D预览)</button>
+          <button class="tab-btn" data-tab="multiplayer" id="tab-multiplayer">联机对战 (WS / WebRTC)</button>
+          <div id="lobby-net-pill" class="net-pill">单机离线</div>
+        </div>
+
+        <!-- TAB 1: PLAY -->
+        <div id="pane-play" class="lobby-grid">
+          <div>
+            <div class="section-label">1. 选择对战模式</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-mode="classic" id="mode-classic">
+                <div class="choice-title">经典竞技对战</div>
+                <div class="choice-desc">Krunker 滑铲跳、4大枪械、3连杀召唤改装无人机</div>
+              </button>
+              <button class="choice-btn" data-mode="drone" id="mode-drone">
+                <div class="choice-title">FPV 无人机空战</div>
+                <div class="choice-desc">驾驶你改装的穿越机空战，支持航电 HUD / 导弹 / 穿环</div>
+              </button>
+            </div>
+
+            <div class="section-label">2. 战场地图 (8张 3D 战术图 · 点击实时切换 3D 预览)</div>
+            <div class="choice-row map-grid">
+              <button class="choice-btn active" data-map="sandstorm" id="map-sandstorm">
+                <div class="choice-title"><span class="paint-swatch" style="background:#d9b98b"></span>沙尘前哨</div>
+                <div class="choice-desc">对称庭院 · 拱门木箱</div>
+              </button>
+              <button class="choice-btn" data-map="skyline" id="map-skyline">
+                <div class="choice-title"><span class="paint-swatch" style="background:#38bdf8"></span>天际枢纽</div>
+                <div class="choice-desc">高空停机坪 · 摩天连廊</div>
+              </button>
+              <button class="choice-btn" data-map="cargo" id="map-cargo">
+                <div class="choice-title"><span class="paint-swatch" style="background:#f59e0b"></span>集装箱码头</div>
+                <div class="choice-desc">港口巷战 · 巨型龙门吊</div>
+              </button>
+              <button class="choice-btn" data-map="canyon" id="map-canyon">
+                <div class="choice-title"><span class="paint-swatch" style="background:#ea580c"></span>峡谷雷达站</div>
+                <div class="choice-desc">日落红岩 · 双桥与雷达塔</div>
+              </button>
+              <button class="choice-btn" data-map="arctic" id="map-arctic">
+                <div class="choice-title"><span class="paint-swatch" style="background:#bae6fd"></span>极地科研站</div>
+                <div class="choice-desc">冰原雪地 · 橙白极地科考舱</div>
+              </button>
+              <button class="choice-btn" data-map="cyber" id="map-cyber">
+                <div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>霓虹夜市</div>
+                <div class="choice-desc">午夜赛博城 · 高架轻轨桥</div>
+              </button>
+              <button class="choice-btn" data-map="temple" id="map-temple">
+                <div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>丛林神庙</div>
+                <div class="choice-desc">阶梯金字塔 · 遗迹石拱门</div>
+              </button>
+              <button class="choice-btn" data-map="carrier" id="map-carrier">
+                <div class="choice-title"><span class="paint-swatch" style="background:#64748b"></span>航空母舰</div>
+                <div class="choice-desc">航母甲板 · 舰岛与战机掩体</div>
+              </button>
+            </div>
+
+            <div class="section-label">3. 初始视角 (局内按 V 随时切换)</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-persp="fps" id="persp-fps">
+                <div class="choice-title">FPS 第一人称</div>
+                <div class="choice-desc">3D 持枪 / 无人机机鼻 FPV 航电</div>
+              </button>
+              <button class="choice-btn" data-persp="tps" id="persp-tps">
+                <div class="choice-title">TPS 第三人称</div>
+                <div class="choice-desc">越肩战术 / 无人机追尾动态倾转</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div id="loadout-section">
+              <div class="section-label">4. 经典模式武器职业 (局内按 1-4 切换)</div>
+              <div class="choice-row">
+                <button class="choice-btn active" data-weapon="ar" id="wpn-ar">
+                  <div class="choice-title">1 突击步枪</div>
+                  <div class="choice-desc">均衡全自动 · 30发</div>
+                </button>
+                <button class="choice-btn" data-weapon="sniper" id="wpn-sniper">
+                  <div class="choice-title">2 栓动狙击</div>
+                  <div class="choice-desc">右键开镜 · 爆头秒杀</div>
+                </button>
+                <button class="choice-btn" data-weapon="smg" id="wpn-smg">
+                  <div class="choice-title">3 冲锋枪</div>
+                  <div class="choice-desc">极速移速 · 高射速</div>
+                </button>
+                <button class="choice-btn" data-weapon="shotgun" id="wpn-shotgun">
+                  <div class="choice-title">4 战术霰弹</div>
+                  <div class="choice-desc">近战爆发 · 霰弹跳</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="controls-card">
+              <div class="section-label">核心按键指南</div>
+              <div class="ctrl-list">
+                <div><b>WASD</b> 移动 / 飞行</div>
+                <div><b>鼠标左键</b> 开火 / 机炮</div>
+                <div><b>SPACE</b> 跳跃 / 攀升</div>
+                <div><b>鼠标右键</b> 开镜 / 副武器</div>
+                <div><b>SHIFT/C</b> 滑铲 / 加速下降</div>
+                <div><b>V</b> 切换 FPS / TPS</div>
+                <div><b>Q / F</b> 召唤机 / 飞控</div>
+                <div><b>E / R</b> 战术核心 / 换弹</div>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <span>鼠标灵敏度</span>
+              <input id="sens-slider" type="range" min="1" max="10" step="0.5" value="4.8" />
+              <span id="sens-value">4.8</span>
+            </div>
+
+            <button id="btn-start" class="primary-btn">DEPLOY · 进入战斗</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: DRONE GARAGE (Live 3D Custom Drone Preview on left!) -->
+        <div id="pane-garage" class="hidden">
+          <div class="stat-grid">
+            <div class="stat-item"><div class="stat-head"><span>装甲耐久 (HP)</span><span id="stat-armor-val">125</span></div><div class="stat-track"><div id="stat-armor-bar" class="stat-fill" style="width:74%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>飞行极速</span><span id="stat-speed-val">76</span></div><div class="stat-track"><div id="stat-speed-bar" class="stat-fill" style="width:76%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>火力输出</span><span id="stat-fire-val">76</span></div><div class="stat-track"><div id="stat-fire-bar" class="stat-fill" style="width:76%"></div></div></div>
+            <div class="stat-item"><div class="stat-head"><span>机动敏捷</span><span id="stat-agility-val">78</span></div><div class="stat-track"><div id="stat-agility-bar" class="stat-fill" style="width:78%"></div></div></div>
+          </div>
+
+          <div class="section-label">机身框架 Chassis Frame</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt" data-slot="frame" data-val="viper"><div class="choice-title">毒蛇竞速架</div><div class="choice-desc">95HP · 极速敏捷</div></button>
+            <button class="choice-btn garage-opt active" data-slot="frame" data-val="hornet"><div class="choice-title">大黄蜂均衡</div><div class="choice-desc">125HP · 均衡四轴</div></button>
+            <button class="choice-btn garage-opt" data-slot="frame" data-val="titan"><div class="choice-title">泰坦重装艇</div><div class="choice-desc">175HP · 重型装甲</div></button>
+          </div>
+
+          <div class="section-label">主武器系统 Primary Weapon (左键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="primary" data-val="pulse"><div class="choice-title">双联脉冲炮</div><div class="choice-desc">精准均衡连射</div></button>
+            <button class="choice-btn garage-opt" data-slot="primary" data-val="gatling"><div class="choice-title">超频火神枪</div><div class="choice-desc">超高射速弹幕</div></button>
+            <button class="choice-btn garage-opt" data-slot="primary" data-val="railgun"><div class="choice-title">轨道狙击炮</div><div class="choice-desc">68单发电磁束</div></button>
+          </div>
+
+          <div class="section-label">挂载副武器 Ordnance (右键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="ordnance" data-val="homing"><div class="choice-title">追踪微导弹</div><div class="choice-desc">2发自动锁敌</div></button>
+            <button class="choice-btn garage-opt" data-slot="ordnance" data-val="swarm"><div class="choice-title">蜂群火箭巢</div><div class="choice-desc">4发高速齐射</div></button>
+            <button class="choice-btn garage-opt" data-slot="ordnance" data-val="shockbomb"><div class="choice-title">电弧震爆弹</div><div class="choice-desc">11m 范围瘫痪</div></button>
+          </div>
+
+          <div class="section-label">核心战术模块 Tactical Core (E 键)</div>
+          <div class="choice-row choice-row-3">
+            <button class="choice-btn garage-opt active" data-slot="core" data-val="emp"><div class="choice-title">EMP 电磁脉冲</div><div class="choice-desc">瘫痪敌机+反导</div></button>
+            <button class="choice-btn garage-opt" data-slot="core" data-val="overdrive"><div class="choice-title">量子过载引擎</div><div class="choice-desc">5s无限氮气+射速</div></button>
+            <button class="choice-btn garage-opt" data-slot="core" data-val="nanorepair"><div class="choice-title">纳米修复护盾</div><div class="choice-desc">+55HP+减伤护盾</div></button>
+          </div>
+
+          <div class="section-label">机体涂装与 LED 灯效 Paint Livery</div>
+          <div class="choice-row choice-row-4">
+            <button class="choice-btn garage-opt active" data-slot="paint" data-val="cobalt"><div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>钴蓝</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="blaze"><div class="choice-title"><span class="paint-swatch" style="background:#fb923c"></span>烈焰</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="emerald"><div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>翠绿</div></button>
+            <button class="choice-btn garage-opt" data-slot="paint" data-val="gold"><div class="choice-title"><span class="paint-swatch" style="background:#fbbf24"></span>鎏金</div></button>
+          </div>
+
+          <button id="btn-launch-drone" class="primary-btn" style="background:#10b981;color:#052e16;">驾驶改装无人机立即出击</button>
+        </div>
+
+        <!-- TAB 3: MULTIPLAYER (WebSocket + WebRTC P2P + Local Multi-Tab) -->
+        <div id="pane-multiplayer" class="hidden">
+          <div id="net-status-box" class="net-status-box">当前状态：离线单机模式（可任选下方一种方式开启实时联机）</div>
+
+          <div class="net-grid">
+            <div>
+              <div class="net-card">
+                <div class="section-label">玩家身份与房间设置</div>
+                <div class="input-row">
+                  <input id="net-name" class="text-input" placeholder="你的代号 (如 ACE-01)" value="ACE-01" maxlength="14" />
+                  <input id="net-room" class="text-input" placeholder="房间号" value="ROOM-1" maxlength="18" />
+                </div>
+                <label class="checkbox-row">
+                  <input id="net-fill-bots" type="checkbox" checked />
+                  <span>联机房间同时填充 AI 机器人（取消勾选可纯真人 1v1 决斗）</span>
+                </label>
+              </div>
+
+              <div class="net-card">
+                <div class="section-label">方式 1：同浏览器多标签秒联机 (零配置测试)</div>
+                <div class="choice-desc" style="margin-bottom:8px;">点击开启后，在新标签页再打开本游戏并点击同按钮，即可实时同图互打！</div>
+                <div class="input-row" style="margin-bottom:0;">
+                  <button id="btn-net-local" class="mini-btn green">开启多标签联机</button>
+                  <button id="btn-net-disconnect" class="mini-btn danger">断开联机</button>
+                </div>
+              </div>
+
+              <div class="net-card">
+                <div class="section-label">方式 2：WebSocket 房间服 (支持局域网/公网)</div>
+                <div class="choice-desc" style="margin-bottom:8px;">本地运行 <code>node server/ws-server.js</code> 即可启动零依赖中继服</div>
+                <div class="input-row" style="margin-bottom:0;">
+                  <input id="net-ws-url" class="text-input" value="ws://localhost:8765" />
+                  <button id="btn-net-ws" class="mini-btn">连接 WS</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="net-card" style="height:calc(100% - 12px);">
+                <div class="section-label">方式 3：WebRTC P2P 无服务器直连 (跨电脑直连)</div>
+                <div class="choice-desc" style="margin-bottom:8px;">
+                  ① <b>房主</b>点「生成邀请码」发给好友 → ② <b>好友</b>粘贴后点「加入并生成应答码」回传 → ③ <b>房主</b>粘贴应答码点「完成直连」
+                </div>
+                <textarea id="rtc-code" class="code-area" placeholder="在此粘贴好友的 P2P 邀请码或应答码，点击按钮后也会在此输出生成的信令码..."></textarea>
+                <div class="input-row" style="flex-wrap:wrap;">
+                  <button id="btn-rtc-offer" class="mini-btn">1. 生成邀请码</button>
+                  <button id="btn-rtc-join" class="mini-btn green">2. 加入并生成应答码</button>
+                  <button id="btn-rtc-answer" class="mini-btn">3. 房主完成直连</button>
+                  <button id="btn-rtc-copy" class="mini-btn">复制信令码</button>
+                </div>
+                <button id="btn-net-deploy" class="primary-btn" style="margin-top:8px;">进入联机战场</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="panel panel-sm">
+        <h2 class="brand-title" style="font-size:22px;margin-bottom:6px;">GAME PAUSED · 暂停</h2>
+        <p class="brand-sub" style="margin-bottom:18px;">按 ESC 或点击下方按钮返回战场</p>
+        <button id="btn-resume" class="primary-btn">继续战斗</button>
+        <button id="btn-toggle-persp" class="secondary-btn">切换第一人称 / 第三人称 (V)</button>
+        <button id="btn-switch-mode-pause" class="secondary-btn">快速切换：经典对战 ⇄ FPV 无人机模式</button>
+        <button id="btn-restart" class="secondary-btn">重新开始本局</button>
+        <button id="btn-to-menu" class="secondary-btn">返回主大厅 / 改装库</button>
+      </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="panel panel-sm">
+        <h2 id="end-title" class="brand-title" style="font-size:22px;margin-bottom:6px;">对局结束</h2>
+        <div class="end-stats">
+          <div class="end-card"><div class="end-card-label">总积分</div><div id="end-score" class="end-card-val">0</div></div>
+          <div class="end-card"><div class="end-card-label">总击杀</div><div id="end-kills" class="end-card-val">0</div></div>
+          <div class="end-card"><div class="end-card-label">K / D 比</div><div id="end-kd" class="end-card-val">0.00</div></div>
+          <div class="end-card"><div class="end-card-label">命中率</div><div id="end-acc" class="end-card-val">0%</div></div>
+        </div>
+        <div class="brand-sub" style="margin-bottom:16px;">最高连杀：<span id="end-streak" style="color:#fbbf24;font-weight:800;">0</span></div>
+        <button id="btn-play-again" class="primary-btn">再来一局</button>
+        <button id="btn-end-menu" class="secondary-btn">返回大厅更换模式 / 改装</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { VoxelStrikeGame } from './src/game.js';
+
+    const $ = (id) => document.getElementById(id);
+    const dom = {
+      glCanvas: $('gl-canvas'), hudCanvas: $('hud-canvas'), hudLayer: $('hud-layer'),
+      hudTimer: $('hud-timer'), hudScore: $('hud-score'), hudKD: $('hud-kd'),
+      hudModeChip: $('hud-mode-chip'), hudNetChip: $('hud-net-chip'),
+      controlBadge: $('control-badge'), killFeed: $('kill-feed'),
+      hpText: $('hp-text'), hpFill: $('hp-fill'), speedVal: $('speed-val'),
+      subBarWrap: $('sub-bar-wrap'), subBarLabel: $('sub-bar-label'), subBarFill: $('sub-bar-fill'),
+      weaponName: $('weapon-name'), ammoMain: $('ammo-main'), ammoSub: $('ammo-sub'),
+      scoreboardModal: $('scoreboard-modal'), scoreboardBody: $('scoreboard-body'),
+      menuOverlay: $('menu-overlay'), pauseOverlay: $('pause-overlay'), gameoverOverlay: $('gameover-overlay'),
+      loadoutSection: $('loadout-section'),
+      tabBtns: [...document.querySelectorAll('[data-tab]')],
+      panePlay: $('pane-play'), paneGarage: $('pane-garage'), paneMultiplayer: $('pane-multiplayer'),
+      lobbyNetPill: $('lobby-net-pill'),
+      modeBtns: [...document.querySelectorAll('[data-mode]')],
+      mapBtns: [...document.querySelectorAll('[data-map]')],
+      perspBtns: [...document.querySelectorAll('[data-persp]')],
+      weaponBtns: [...document.querySelectorAll('[data-weapon]')],
+      garageOpts: [...document.querySelectorAll('.garage-opt')],
+      statArmorVal: $('stat-armor-val'), statArmorBar: $('stat-armor-bar'),
+      statSpeedVal: $('stat-speed-val'), statSpeedBar: $('stat-speed-bar'),
+      statFireVal: $('stat-fire-val'), statFireBar: $('stat-fire-bar'),
+      statAgilityVal: $('stat-agility-val'), statAgilityBar: $('stat-agility-bar'),
+      btnLaunchDrone: $('btn-launch-drone'),
+      netStatusBox: $('net-status-box'), netName: $('net-name'), netRoom: $('net-room'),
+      netFillBots: $('net-fill-bots'), netWsUrl: $('net-ws-url'), rtcCode: $('rtc-code'),
+      btnNetLocal: $('btn-net-local'), btnNetWs: $('btn-net-ws'), btnNetDisconnect: $('btn-net-disconnect'),
+      btnRtcOffer: $('btn-rtc-offer'), btnRtcJoin: $('btn-rtc-join'), btnRtcAnswer: $('btn-rtc-answer'),
+      btnRtcCopy: $('btn-rtc-copy'), btnNetDeploy: $('btn-net-deploy'),
+      sensSlider: $('sens-slider'), sensValue: $('sens-value'),
+      btnStart: $('btn-start'), btnResume: $('btn-resume'), btnRestart: $('btn-restart'), btnToMenu: $('btn-to-menu'),
+      btnPlayAgain: $('btn-play-again'), btnEndMenu: $('btn-end-menu'),
+      btnTogglePersp: $('btn-toggle-persp'), btnSwitchModePause: $('btn-switch-mode-pause'),
+      endTitle: $('end-title'), endScore: $('end-score'), endKills: $('end-kills'),
+      endKD: $('end-kd'), endAcc: $('end-acc'), endStreak: $('end-streak'),
+    };
+
+    window.voxelGame = new VoxelStrikeGame(dom);
+  </script>
+</body>
+</html>

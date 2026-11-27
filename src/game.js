@@ -13,9 +13,20 @@ import {
 } from './weapons.js';
 import { NetworkManager } from './network.js';
 
-const BOT_NAMES = ['VIPER', 'KRAKEN', 'PHANTOM', 'ECHO-7', 'NOVA', 'BLITZ', 'GHOST'];
+const BOT_NAMES = [
+  'VIPER', 'KRAKEN', 'PHANTOM', 'ECHO-7', 'NOVA', 'BLITZ', 'GHOST', 'REAPER',
+  'FALCON', 'TITAN', 'SHADOW', 'APEX', 'COBRA', 'SPECTRE', 'VALKYRIE', 'STRIKER',
+  'WOLF', 'LYNX', 'FROST', 'HAWKEYE',
+];
+const MODE_ORDER = ['tdm', 'bomb', 'ffa', 'drone'];
 const MATCH_DURATION = 180;
 const SCORE_LIMIT = 2500;
+const BOMB_ROUND_TIME = 90;
+const BOMB_FREEZE_TIME = 2.5;
+const BOMB_FUSE_TIME = 35;
+const BOMB_PLANT_TIME = 3.0;
+const BOMB_DEFUSE_TIME = 4.0;
+const BOMB_WIN_ROUNDS = 4;
 const STORAGE_KEY = 'voxel_strike_drone_loadout_v2';
 
 export class VoxelStrikeGame {
@@ -27,8 +38,10 @@ export class VoxelStrikeGame {
     this.audio = new SoundEngine();
 
     // Configurable settings
-    this.mode = 'classic';       // 'classic' | 'drone'
-    this.mapId = 'sandstorm';    // 'sandstorm' | 'skyline' | 'cargo' | 'canyon'
+    this.mode = 'tdm';           // 'tdm' | 'bomb' | 'ffa' | 'drone'
+    this.playerCount = 8;        // 2 | 4 | 6 | 8 | 10 | 12 | 16
+    this.playerTeam = 'blue';    // 'blue' (Blue / Defender) | 'red' (Red / Attacker)
+    this.mapId = 'sandstorm';    // 8 maps
     this.perspective = 'fps';    // 'fps' | 'tps'
     this.weaponId = 'ar';
     this.flightStyle = 'stabilized';
@@ -69,6 +82,13 @@ export class VoxelStrikeGame {
     this.shotsHit = 0;
     this.droneStreakReady = false;
     this.killstreakDroneTimer = 0;
+
+    // Mode-specific match state
+    this.teamScores = { blue: 0, red: 0 };
+    this.teamKillLimit = 40;
+    this.ffaKillLimit = 25;
+    this.bombMatch = null;
+    this.matchResult = null;
 
     this.keys = {};
     this.mouse = { left: false, right: false, justLeft: false, justRight: false };
@@ -113,6 +133,33 @@ export class VoxelStrikeGame {
     requestAnimationFrame((ts) => this._loop(ts));
   }
 
+  isInfantryMode() {
+    return this.mode !== 'drone';
+  }
+
+  isTeamMode() {
+    return this.mode === 'tdm' || this.mode === 'bomb';
+  }
+
+  isBombMode() {
+    return this.mode === 'bomb';
+  }
+
+  getModeLabel() {
+    if (this.mode === 'tdm') return '团队竞技';
+    if (this.mode === 'bomb') return '爆破模式';
+    if (this.mode === 'ffa') return '个人竞技';
+    return 'FPV空战';
+  }
+
+  _areHostile(a, b) {
+    if (!a || !b || a === b) return false;
+    if (this.mode === 'ffa' || this.mode === 'drone') return true;
+    const ta = a.team || 'blue';
+    const tb = b.team || 'red';
+    return ta !== tb;
+  }
+
   _loadDroneLoadout() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -151,6 +198,11 @@ export class VoxelStrikeGame {
     this.shotsHit = 0;
     this.droneStreakReady = false;
     this.killstreakDroneTimer = 0;
+    this.teamScores = { blue: 0, red: 0 };
+    this.teamKillLimit = Math.max(20, Math.floor(this.playerCount / 2) * 10);
+    this.ffaKillLimit = this.playerCount <= 4 ? 15 : (this.playerCount <= 10 ? 25 : 30);
+    this.bombMatch = null;
+    this.matchResult = null;
 
     this.tracers = [];
     this.missiles = [];
@@ -164,36 +216,93 @@ export class VoxelStrikeGame {
     this.empFlash = 0;
     this.screenShake = 0;
 
-    this._spawnPlayer();
-    this._spawnPlayerDrone(true);
-
     this.bots = [];
     this.enemyDrones = [];
 
     const spawnAI = !this.net.connected || this.fillBotsOnline;
+    const onlinePeers = this.net.connected ? this.net.peers.size : 0;
+
+    this._spawnPlayer(0);
+    this._spawnPlayerDrone(true);
+
     if (spawnAI) {
-      if (this.mode === 'classic') {
-        const count = this.net.connected ? 4 : 7;
-        for (let i = 0; i < count; i++) this.bots.push(this._createBot(i));
+      if (this.isTeamMode()) {
+        const blueTotal = Math.floor(this.playerCount / 2);
+        const redTotal = this.playerCount - blueTotal;
+        let peerBlue = 0, peerRed = 0;
+        if (this.net.connected) {
+          for (const peer of this.net.peers.values()) {
+            const pt = peer.state?.team || (this.playerTeam === 'blue' ? 'red' : 'blue');
+            if (pt === 'blue') peerBlue++; else peerRed++;
+          }
+        }
+        const blueBots = Math.max(0, blueTotal - (this.playerTeam === 'blue' ? 1 : 0) - peerBlue);
+        const redBots = Math.max(0, redTotal - (this.playerTeam === 'red' ? 1 : 0) - peerRed);
+        let idx = 0;
+        for (let i = 0; i < blueBots; i++) {
+          this.bots.push(this._createBot(idx++, 'blue', i + (this.playerTeam === 'blue' ? 1 : 0)));
+        }
+        for (let i = 0; i < redBots; i++) {
+          this.bots.push(this._createBot(idx++, 'red', i + (this.playerTeam === 'red' ? 1 : 0)));
+        }
+      } else if (this.mode === 'ffa') {
+        const count = Math.max(0, this.playerCount - 1 - onlinePeers);
+        for (let i = 0; i < count; i++) {
+          this.bots.push(this._createBot(i, 'ffa', i + 1));
+        }
       } else {
-        const types = this.net.connected
-          ? ['scout', 'gunship', 'interceptor', 'scout']
-          : ['scout', 'scout', 'gunship', 'interceptor', 'scout', 'gunship', 'interceptor'];
-        for (let i = 0; i < types.length; i++) this.enemyDrones.push(this._createEnemyDrone(i, types[i]));
+        const droneCycle = ['scout', 'gunship', 'interceptor'];
+        const count = Math.max(0, this.playerCount - 1 - onlinePeers);
+        for (let i = 0; i < count; i++) {
+          this.enemyDrones.push(this._createEnemyDrone(i, droneCycle[i % droneCycle.length]));
+        }
       }
     }
 
-    if (this.mode === 'classic') {
+    if (this.mode === 'bomb') {
+      this.bombMatch = {
+        round: 1,
+        winRounds: BOMB_WIN_ROUNDS,
+        blueRounds: 0,
+        redRounds: 0,
+        phase: 'freeze',
+        phaseTimer: BOMB_FREEZE_TIME,
+        bombState: 'carried',
+        carrierId: null,
+        bombPos: null,
+        plantedSite: null,
+        bombTimer: BOMB_FUSE_TIME,
+        beepAccum: 0,
+        plantTickAccum: 0,
+        actionProgress: 0,
+        actionType: null,
+        actionSite: null,
+        botActionTimer: 0,
+        botActorId: null,
+        spectateTargetId: null,
+        attackSiteId: 'A',
+      };
+      this._startBombRound(true);
+    } else if (this.mode === 'tdm') {
+      const sideStr = this.playerTeam === 'blue' ? '蓝队' : '红队';
+      const perTeam = Math.floor(this.playerCount / 2);
       this.showBanner(
-        this.net.connected ? `联机经典对战 · 房间 ${this.net.roomId}` : '经典对战开始',
-        '按 V 切FPS/TPS · SHIFT 滑铲跳 · 3连杀按 Q 召唤改装无人机',
-        '#38bdf8',
-        3.4
+        `团队竞技 ${perTeam}v${this.playerCount - perTeam} · 你在${sideStr}`,
+        `率先达到 ${this.teamKillLimit} 击杀获胜 · 3连杀按 Q 召唤无人机`,
+        this.playerTeam === 'blue' ? '#38bdf8' : '#f87171',
+        3.6
+      );
+    } else if (this.mode === 'ffa') {
+      this.showBanner(
+        `个人竞技 · ${this.playerCount}人混战开始`,
+        `全员皆敌 · 率先 ${this.ffaKillLimit} 杀夺冠 · 3连杀按 Q 召唤无人机`,
+        '#fbbf24',
+        3.6
       );
     } else {
       const cfg = this.droneCfg;
       this.showBanner(
-        `FPV 空战 · ${cfg.frame.name}`,
+        `FPV 空战 (${this.playerCount}机) · ${cfg.frame.name}`,
         `主炮：${cfg.primary.name} · 右键：${cfg.ordnance.name} · E：${cfg.core.name}`,
         cfg.paint.hex,
         3.8
@@ -209,10 +318,54 @@ export class VoxelStrikeGame {
     return this.mode === 'drone' || this.killstreakDroneTimer > 0;
   }
 
-  _spawnPlayer() {
-    const sp = this.map.infantrySpawns[Math.floor(Math.random() * this.map.infantrySpawns.length)];
+  _pickSpawnPoint(team, slotIdx = null) {
+    if (this.isTeamMode() && this.map.teamSpawns && this.map.teamSpawns[team]) {
+      const list = this.map.teamSpawns[team];
+      if (slotIdx !== null) return list[slotIdx % list.length];
+      // Mid-match respawn: pick team spawn farthest from hostile entities
+      let best = list[0], bestScore = -1;
+      for (const sp of list) {
+        let minEnemy = 999;
+        for (const b of this.bots) {
+          if (!b.alive || b.team === team) continue;
+          minEnemy = Math.min(minEnemy, v3Dist(sp, b));
+        }
+        if (this.player && this.player.alive && this.player.team !== team) {
+          minEnemy = Math.min(minEnemy, v3Dist(sp, this.player));
+        }
+        const score = minEnemy + Math.random() * 6;
+        if (score > bestScore) { bestScore = score; best = sp; }
+      }
+      return best;
+    }
+
+    // FFA: pool infantrySpawns + teamSpawns so 16 players have plenty of well-spaced points
+    const pool = [
+      ...this.map.infantrySpawns,
+      ...(this.map.teamSpawns ? [this.map.teamSpawns.blue[1], this.map.teamSpawns.blue[5], this.map.teamSpawns.red[1], this.map.teamSpawns.red[5]] : []),
+    ];
+    if (slotIdx !== null) return pool[slotIdx % pool.length];
+    let best = pool[0], bestDist = -1;
+    for (const sp of pool) {
+      let nearest = 999;
+      for (const b of this.bots) {
+        if (b.alive) nearest = Math.min(nearest, v3Dist(sp, b));
+      }
+      if (this.player && this.player.alive) nearest = Math.min(nearest, v3Dist(sp, this.player));
+      const d = nearest + Math.random() * 5;
+      if (d > bestDist) { bestDist = d; best = sp; }
+    }
+    return best;
+  }
+
+  _spawnPlayer(slotIdx = null) {
+    const team = this.isTeamMode() ? this.playerTeam : 'ffa';
+    const sp = this._pickSpawnPoint(team, slotIdx);
     const w = INFANTRY_WEAPONS[this.weaponId];
     this.player = {
+      id: 'player',
+      name: this.net.playerName || 'YOU',
+      team,
       x: sp.x, y: sp.y, z: sp.z,
       vx: 0, vy: 0, vz: 0,
       yaw: sp.yaw, pitch: 0,
@@ -222,7 +375,7 @@ export class VoxelStrikeGame {
       slideTimer: 0, slideCooldown: 0, eyeHeight: 1.65, walkCycle: 0,
       weaponId: this.weaponId, ammo: w.magSize,
       reloading: false, reloadTimer: 0, fireCooldown: 0,
-      recoilKick: 0, muzzleFlash: 0, adsAmount: 0, invuln: 1.2,
+      recoilKick: 0, muzzleFlash: 0, adsAmount: 0, invuln: this.isBombMode() ? 0.5 : 1.2,
     };
   }
 
@@ -231,6 +384,8 @@ export class VoxelStrikeGame {
     const cfg = computeDroneConfig(this.droneLoadout);
     this.droneCfg = cfg;
     this.drone = {
+      id: 'player',
+      team: this.isTeamMode() ? this.playerTeam : 'ffa',
       x: resetPos ? sp.x : this.player.x,
       y: resetPos ? sp.y : this.player.y + 8,
       z: resetPos ? sp.z : this.player.z,
@@ -249,19 +404,23 @@ export class VoxelStrikeGame {
     this.lockProgress = 0;
   }
 
-  _createBot(idx) {
-    const sp = this.map.infantrySpawns[idx % this.map.infantrySpawns.length];
+  _createBot(idx, team = 'red', slotIdx = null) {
+    const sp = this._pickSpawnPoint(team, slotIdx !== null ? slotIdx : idx);
     const wId = WEAPON_ORDER[idx % WEAPON_ORDER.length];
     const w = INFANTRY_WEAPONS[wId];
+    const baseName = BOT_NAMES[idx % BOT_NAMES.length];
+    const name = idx >= BOT_NAMES.length ? `${baseName}-${Math.floor(idx / BOT_NAMES.length) + 1}` : baseName;
     return {
-      id: `bot_${idx}`, name: BOT_NAMES[idx % BOT_NAMES.length],
-      x: sp.x + (Math.random() - 0.5) * 4, y: sp.y, z: sp.z + (Math.random() - 0.5) * 4,
+      id: `bot_${idx}`, name, team, spawnSlot: slotIdx !== null ? slotIdx : idx,
+      x: sp.x + (Math.random() - 0.5) * 1.4, y: sp.y, z: sp.z + (Math.random() - 0.5) * 1.4,
       vx: 0, vy: 0, vz: 0, yaw: sp.yaw, pitch: 0,
       hp: w.maxHp, maxHp: w.maxHp, weaponId: wId, alive: true, respawnTimer: 0,
       onGround: false, walkCycle: Math.random() * 10,
-      fireCooldown: 0.6 + Math.random() * 0.8, strafeDir: Math.random() > 0.5 ? 1 : -1,
-      aiTimer: 0.5 + Math.random() * 1.5, jumpTimer: 1 + Math.random() * 2,
+      fireCooldown: 0.5 + Math.random() * 0.7, strafeDir: Math.random() > 0.5 ? 1 : -1,
+      aiTimer: 0.4 + Math.random() * 1.2, jumpTimer: 1 + Math.random() * 2,
+      losTimer: Math.random() * 0.12, cachedTarget: null,
       muzzleFlash: 0, hurtFlash: 0, score: 0, kills: 0, deaths: 0,
+      siteGoal: idx % 2 === 0 ? 'A' : 'B',
       waypoint: vec3((Math.random() - 0.5) * 65, 0, (Math.random() - 0.5) * 65),
     };
   }
@@ -270,13 +429,335 @@ export class VoxelStrikeGame {
     const sp = this.map.droneSpawns[idx % this.map.droneSpawns.length];
     const spec = DRONE_SPECS[type];
     return {
-      id: `edrone_${idx}`, name: `${spec.label}-${idx + 1}`, type,
+      id: `edrone_${idx}`, name: `${spec.label}-${idx + 1}`, type, team: 'red',
       x: sp.x + (Math.random() - 0.5) * 10, y: sp.y + (Math.random() - 0.5) * 4, z: sp.z + (Math.random() - 0.5) * 10,
       vx: 0, vy: 0, vz: 0, yaw: Math.random() * Math.PI * 2, pitch: 0, roll: 0, rotorAngle: Math.random() * 6,
       hp: spec.hp, maxHp: spec.hp, radius: spec.radius, alive: true, respawnTimer: 0, stunTimer: 0,
       fireCooldown: 0.8 + Math.random() * 1.2, aiTimer: 0.5 + Math.random() * 2,
       orbitDir: Math.random() > 0.5 ? 1 : -1, hurtFlash: 0, score: 0, kills: 0, deaths: 0,
     };
+  }
+
+  // ===== BOMB DEFUSAL MODE STATE MACHINE =====
+  _startBombRound(isFirst = false) {
+    const bm = this.bombMatch;
+    if (!bm) return;
+
+    bm.phase = 'freeze';
+    bm.phaseTimer = BOMB_FREEZE_TIME;
+    bm.bombState = 'carried';
+    bm.bombPos = null;
+    bm.plantedSite = null;
+    bm.bombTimer = BOMB_FUSE_TIME;
+    bm.beepAccum = 0;
+    bm.plantTickAccum = 0;
+    bm.actionProgress = 0;
+    bm.actionType = null;
+    bm.actionSite = null;
+    bm.botActionTimer = 0;
+    bm.botActorId = null;
+    bm.spectateTargetId = null;
+    bm.attackSiteId = Math.random() < 0.5 ? 'A' : 'B';
+
+    this.killstreakDroneTimer = 0;
+    this.droneStreakReady = false;
+    this.audio.updateDroneHum(false);
+    this.tracers = [];
+    this.missiles = [];
+    this.empWaves = [];
+
+    // Respawn player & all bots cleanly at their team spawns
+    this._spawnPlayer(0);
+    let blueSlot = this.playerTeam === 'blue' ? 1 : 0;
+    let redSlot = this.playerTeam === 'red' ? 1 : 0;
+    const redBots = [];
+    let defSplit = 0;
+
+    for (const bot of this.bots) {
+      const slot = bot.team === 'blue' ? blueSlot++ : redSlot++;
+      const sp = this._pickSpawnPoint(bot.team, slot);
+      const w = INFANTRY_WEAPONS[bot.weaponId];
+      bot.x = sp.x; bot.y = sp.y; bot.z = sp.z;
+      bot.vx = bot.vy = bot.vz = 0;
+      bot.yaw = sp.yaw; bot.pitch = 0;
+      bot.hp = w.maxHp; bot.maxHp = w.maxHp;
+      bot.alive = true; bot.respawnTimer = 0;
+      bot.hurtFlash = 0; bot.muzzleFlash = 0;
+      bot.cachedTarget = null;
+      if (bot.team === 'red') {
+        redBots.push(bot);
+        // Most attackers push primary site, occasional flanker goes to alternate
+        bot.siteGoal = Math.random() < 0.78 ? bm.attackSiteId : (bm.attackSiteId === 'A' ? 'B' : 'A');
+      } else {
+        bot.siteGoal = defSplit++ % 2 === 0 ? 'A' : 'B';
+      }
+    }
+
+    // Assign C4 carrier (prefer human player when playing Attackers!)
+    if (this.playerTeam === 'red') {
+      bm.carrierId = 'player';
+    } else if (redBots.length > 0) {
+      const carrier = redBots[Math.floor(Math.random() * redBots.length)];
+      carrier.siteGoal = bm.attackSiteId;
+      bm.carrierId = carrier.id;
+    } else {
+      bm.carrierId = null;
+    }
+
+    const roleTxt = this.playerTeam === 'red'
+      ? '你是进攻方 · 携带 C4 前往 A / B 点长按 E 安放'
+      : '你是防守方 · 守卫 A / B 点并按 E 拆除 C4';
+    this.showBanner(
+      `爆破第 ${bm.round} 回合 · 准备阶段 (${bm.blueRounds}:${bm.redRounds})`,
+      roleTxt,
+      '#fbbf24',
+      isFirst ? 3.2 : 2.6
+    );
+  }
+
+  _dropC4(pos) {
+    const bm = this.bombMatch;
+    if (!bm || bm.bombState !== 'carried') return;
+    bm.bombState = 'dropped';
+    bm.carrierId = null;
+    bm.bombPos = { x: pos.x, y: Math.max(0.05, pos.y), z: pos.z };
+    bm.actionProgress = 0;
+    bm.actionType = null;
+    bm.botActionTimer = 0;
+    bm.botActorId = null;
+    this.showBanner('C4 已掉落！', '进攻方可拾取 · 防守方可看守包点', '#fbbf24', 2.0);
+  }
+
+  _onBombPlanted(site, pos, planterName) {
+    const bm = this.bombMatch;
+    if (!bm || bm.bombState === 'planted') return;
+    bm.bombState = 'planted';
+    bm.phase = 'planted';
+    bm.carrierId = null;
+    bm.plantedSite = site.id;
+    bm.bombPos = { x: pos.x, y: Math.max(0.05, site.y), z: pos.z };
+    bm.bombTimer = BOMB_FUSE_TIME;
+    bm.beepAccum = 0;
+    bm.actionProgress = 0;
+    bm.actionType = null;
+    bm.botActionTimer = 0;
+    bm.botActorId = null;
+
+    this.audio.playBombBeep(true);
+    this.showBanner(
+      `C4 已安放于 ${site.id} 区！`,
+      `${BOMB_FUSE_TIME} 秒后引爆 · 防守方速去按住 E 拆除`,
+      '#ef4444',
+      3.5
+    );
+    this.addKillFeed(planterName, `安放C4 [${site.id}区]`, '计时开始', planterName === 'YOU');
+    if (this.net.connected) {
+      this.net.send({ type: 'bomb_event', action: 'plant', site: site.id, pos: bm.bombPos, actor: planterName });
+    }
+  }
+
+  _endBombRound(winnerTeam, reasonText) {
+    const bm = this.bombMatch;
+    if (!bm || bm.phase === 'round_end') return;
+    bm.phase = 'round_end';
+    bm.phaseTimer = 3.5;
+    bm.actionProgress = 0;
+    bm.actionType = null;
+    bm.botActionTimer = 0;
+    bm.botActorId = null;
+
+    if (winnerTeam === 'blue') bm.blueRounds++;
+    else bm.redRounds++;
+
+    const playerWonRound = this.playerTeam === winnerTeam;
+    if (playerWonRound) this.score += 100;
+    this.audio.playRoundWin(playerWonRound);
+
+    const winLabel = winnerTeam === 'blue' ? '防守方 (保卫者) 胜出' : '进攻方 (潜伏者) 胜出';
+    this.showBanner(
+      `${reasonText} · ${winLabel}`,
+      `回合比分 防守 ${bm.blueRounds} : ${bm.redRounds} 进攻 (抢 ${bm.winRounds} 胜)`,
+      winnerTeam === 'blue' ? '#38bdf8' : '#f87171',
+      3.4
+    );
+  }
+
+  _getAliveByTeam(team) {
+    const list = [];
+    if (this.player && this.player.alive && this.player.team === team) list.push(this.player);
+    for (const b of this.bots) {
+      if (b.alive && b.team === team) list.push(b);
+    }
+    if (this.net.connected) {
+      for (const peer of this.net.peers.values()) {
+        if (peer.smooth && peer.smooth.alive && (peer.smooth.team || 'red') === team) list.push(peer.smooth);
+      }
+    }
+    return list;
+  }
+
+  _getSpectateTarget() {
+    if (!this.isBombMode() || !this.player || this.player.alive) return null;
+    const bm = this.bombMatch;
+    if (!bm) return null;
+    const teammates = this.bots.filter((b) => b.alive && b.team === this.playerTeam);
+    if (teammates.length === 0) return null;
+    let target = teammates.find((b) => b.id === bm.spectateTargetId);
+    if (!target) {
+      target = teammates[0];
+      bm.spectateTargetId = target.id;
+    }
+    return target;
+  }
+
+  _cycleSpectator() {
+    if (!this.isBombMode() || !this.player || this.player.alive || !this.bombMatch) return;
+    const teammates = this.bots.filter((b) => b.alive && b.team === this.playerTeam);
+    if (teammates.length <= 1) return;
+    const idx = teammates.findIndex((b) => b.id === this.bombMatch.spectateTargetId);
+    this.bombMatch.spectateTargetId = teammates[(idx + 1) % teammates.length].id;
+  }
+
+  _updateBombMode(dt) {
+    const bm = this.bombMatch;
+    if (!bm) return;
+
+    if (bm.phase === 'freeze') {
+      bm.phaseTimer -= dt;
+      if (bm.phaseTimer <= 0) {
+        bm.phase = 'live';
+        bm.phaseTimer = BOMB_ROUND_TIME;
+        this.audio.playRoundStart();
+        this.showBanner(
+          this.playerTeam === 'red' ? '进攻开始 · 前往 A / B 点安放 C4' : '防守开始 · 守卫 A / B 点',
+          this.playerTeam === 'red' ? '进入包点长按 E 安放 C4' : '消灭敌军或长按 E 拆除 C4',
+          this.playerTeam === 'red' ? '#f87171' : '#38bdf8',
+          2.2
+        );
+      }
+      return;
+    }
+
+    if (bm.phase === 'round_end') {
+      bm.phaseTimer -= dt;
+      if (bm.phaseTimer <= 0) {
+        if (bm.blueRounds >= bm.winRounds || bm.redRounds >= bm.winRounds) {
+          this._finishMatch();
+        } else {
+          bm.round++;
+          this._startBombRound(false);
+        }
+      }
+      return;
+    }
+
+    const aliveBlue = this._getAliveByTeam('blue');
+    const aliveRed = this._getAliveByTeam('red');
+
+    // Dropped C4 pickup check (for player and red bots)
+    if (bm.bombState === 'dropped' && bm.bombPos) {
+      if (this.player && this.player.alive && this.player.team === 'red' && v3Dist(this.player, bm.bombPos) < 2.2) {
+        bm.bombState = 'carried';
+        bm.carrierId = 'player';
+        bm.bombPos = null;
+        this.audio.playRingPickup();
+        this.showBanner('你已拾取 C4！', '前往 A / B 点长按 E 安放', '#fbbf24', 1.8);
+      } else {
+        for (const bot of this.bots) {
+          if (bot.alive && bot.team === 'red' && v3Dist(bot, bm.bombPos) < 2.2) {
+            bm.bombState = 'carried';
+            bm.carrierId = bot.id;
+            bm.bombPos = null;
+            break;
+          }
+        }
+      }
+    }
+
+    // Player Plant / Defuse interaction (Hold E or F)
+    const holdingAction = !!(this.keys['KeyE'] || this.keys['KeyF']);
+    bm.actionType = null;
+    bm.actionSite = null;
+
+    if (this.player && this.player.alive && !this.isPilotingDrone()) {
+      const p = this.player;
+      const movingFast = Math.hypot(p.vx, p.vz) > 4.5;
+
+      // Planting check
+      if (bm.phase === 'live' && bm.bombState === 'carried' && bm.carrierId === 'player') {
+        const site = (this.map.bombSites || []).find((s) => Math.hypot(p.x - s.x, p.z - s.z) <= s.radius);
+        if (site && holdingAction && !movingFast) {
+          bm.actionType = 'plant';
+          bm.actionSite = site;
+          bm.actionProgress = Math.min(1, bm.actionProgress + dt / BOMB_PLANT_TIME);
+          bm.plantTickAccum += dt;
+          if (bm.plantTickAccum >= 0.35) { bm.plantTickAccum = 0; this.audio.playPlantTick(); }
+          if (bm.actionProgress >= 1) {
+            this.score += 150;
+            this._onBombPlanted(site, p, 'YOU');
+          }
+        } else {
+          bm.actionProgress = 0;
+        }
+      }
+      // Defusing check
+      else if (bm.phase === 'planted' && bm.bombState === 'planted' && bm.bombPos && p.team === 'blue') {
+        if (v3Dist(p, bm.bombPos) <= 3.5 && holdingAction && !movingFast) {
+          bm.actionType = 'defuse';
+          bm.actionProgress = Math.min(1, bm.actionProgress + dt / BOMB_DEFUSE_TIME);
+          bm.plantTickAccum += dt;
+          if (bm.plantTickAccum >= 0.35) { bm.plantTickAccum = 0; this.audio.playPlantTick(); }
+          if (bm.actionProgress >= 1) {
+            bm.bombState = 'defused';
+            this.score += 200;
+            this.addKillFeed('YOU', '拆除 C4', `${bm.plantedSite}区解除`, true);
+            if (this.net.connected) this.net.send({ type: 'bomb_event', action: 'defuse', actor: this.net.playerName });
+            this._endBombRound('blue', 'C4 已成功拆除');
+            return;
+          }
+        } else {
+          bm.actionProgress = 0;
+        }
+      } else {
+        bm.actionProgress = 0;
+      }
+    } else {
+      bm.actionProgress = 0;
+    }
+
+    if (bm.phase === 'live') {
+      bm.phaseTimer -= dt;
+      if (aliveRed.length === 0) {
+        this._endBombRound('blue', '全歼进攻方');
+      } else if (aliveBlue.length === 0) {
+        this._endBombRound('red', '全歼防守方');
+      } else if (bm.phaseTimer <= 0) {
+        bm.phaseTimer = 0;
+        this._endBombRound('blue', '回合时间耗尽');
+      }
+    } else if (bm.phase === 'planted') {
+      bm.bombTimer -= dt;
+      bm.beepAccum += dt;
+      const interval = bm.bombTimer <= 5 ? 0.2 : (bm.bombTimer <= 12 ? 0.45 : 0.95);
+      if (bm.beepAccum >= interval) {
+        bm.beepAccum = 0;
+        this.audio.playBombBeep(bm.bombTimer <= 8);
+      }
+
+      if (bm.bombTimer <= 0) {
+        bm.bombTimer = 0;
+        bm.bombState = 'exploded';
+        this.audio.playExplosion(0.5);
+        this.screenShake = 0.85;
+        if (bm.bombPos) {
+          this._spawnExplosion(vec3(bm.bombPos.x, bm.bombPos.y + 1.2, bm.bombPos.z), [1.0, 0.42, 0.12], 55, 2.8);
+          this.empWaves.push({ x: bm.bombPos.x, y: bm.bombPos.y + 1.0, z: bm.bombPos.z, radius: 1, maxRadius: 24, life: 0.65, maxLife: 0.65 });
+        }
+        this._endBombRound('red', 'C4 引爆成功');
+      } else if (aliveBlue.length === 0) {
+        this._endBombRound('red', '全歼防守方');
+      }
+    }
   }
 
   // ===== NETWORKING CALLBACKS =====
@@ -317,17 +798,27 @@ export class VoxelStrikeGame {
     } else if (msg.type === 'emp') {
       this.empWaves.push({ x: msg.x, y: msg.y, z: msg.z, radius: 1, maxRadius: msg.radius || 15, life: 0.45, maxLife: 0.45 });
       const active = this.isPilotingDrone() ? this.drone : this.player;
+      if (this.isTeamMode() && msg.team && active && msg.team === active.team) return;
       if (active && active.alive && v3Dist(active, msg) <= (msg.radius || 15)) {
         this._damagePlayer(msg.dmg || 35, msg, msg.fromName || 'RIVAL');
       }
     } else if (msg.type === 'hit') {
       if (msg.targetId === this.net.localId) {
+        if (this.isTeamMode() && msg.team && this.player && msg.team === this.player.team) return;
         this._damagePlayer(msg.dmg || 20, msg.attackerPos, msg.fromName || 'RIVAL', msg.from);
       }
     } else if (msg.type === 'kill') {
       const peer = this.net.peers.get(msg.from);
       if (peer) { peer.kills = (peer.kills || 0) + 1; peer.score = (peer.score || 0) + 150; }
       this.addKillFeed(msg.fromName || 'RIVAL', msg.weaponLabel || '击杀', msg.victimName || 'PILOT', false);
+    } else if (msg.type === 'bomb_event' && this.isBombMode() && this.bombMatch) {
+      if (msg.action === 'plant' && msg.pos) {
+        const site = (this.map.bombSites || []).find((s) => s.id === msg.site) || { id: msg.site || 'A', y: 0 };
+        this._onBombPlanted(site, msg.pos, msg.actor || msg.fromName || 'RIVAL');
+      } else if (msg.action === 'defuse') {
+        this.bombMatch.bombState = 'defused';
+        this._endBombRound('blue', 'C4 已被拆除');
+      }
     }
   }
 
@@ -342,6 +833,7 @@ export class VoxelStrikeGame {
       if (ent) {
         this.net.sendState({
           isDrone: isD,
+          team: this.isTeamMode() ? this.playerTeam : 'ffa',
           x: +ent.x.toFixed(2),
           y: +ent.y.toFixed(2),
           z: +ent.z.toFixed(2),
@@ -373,6 +865,7 @@ export class VoxelStrikeGame {
       s.roll = damp(s.roll || 0, t.roll || 0, 14, dt);
       s.rotorAngle = (s.rotorAngle || 0) + dt * 40;
       s.isDrone = t.isDrone;
+      s.team = t.team || 'red';
       s.hp = t.hp;
       s.maxHp = t.maxHp;
       s.alive = t.alive;
@@ -427,15 +920,20 @@ export class VoxelStrikeGame {
       }
       if (this.state !== 'playing') return;
 
+      if (e.code === 'Space' && this.isBombMode() && this.player && !this.player.alive) {
+        this._cycleSpectator();
+        return;
+      }
+
       if (e.code === 'KeyV') this.togglePerspective();
       else if (e.code === 'KeyR' && !this.isPilotingDrone()) this._startReload();
-      else if (e.code === 'Digit1' && this.mode === 'classic') this.switchWeapon('ar');
-      else if (e.code === 'Digit2' && this.mode === 'classic') this.switchWeapon('sniper');
-      else if (e.code === 'Digit3' && this.mode === 'classic') this.switchWeapon('smg');
-      else if (e.code === 'Digit4' && this.mode === 'classic') this.switchWeapon('shotgun');
+      else if (e.code === 'Digit1' && this.isInfantryMode()) this.switchWeapon('ar');
+      else if (e.code === 'Digit2' && this.isInfantryMode()) this.switchWeapon('sniper');
+      else if (e.code === 'Digit3' && this.isInfantryMode()) this.switchWeapon('smg');
+      else if (e.code === 'Digit4' && this.isInfantryMode()) this.switchWeapon('shotgun');
       else if (e.code === 'KeyQ') {
-        if (this.mode === 'classic') this._toggleKillstreakDrone();
-        else this.toggleFlightStyle();
+        if (this.isInfantryMode() && !this.isBombMode()) this._toggleKillstreakDrone();
+        else if (this.mode === 'drone') this.toggleFlightStyle();
       } else if (e.code === 'KeyE' && this.isPilotingDrone()) this._triggerDroneCore();
       else if (e.code === 'KeyF' && this.isPilotingDrone()) this.toggleFlightStyle();
       else if (e.code === 'KeyM') {
@@ -479,8 +977,15 @@ export class VoxelStrikeGame {
       if (this.state !== 'playing') return;
       this.audio.init();
       if (!this.pointerLocked && !this.pointerLockFailed) this.requestLock();
-      if (e.button === 0) { this.mouse.left = true; this.mouse.justLeft = true; }
-      else if (e.button === 2) { this.mouse.right = true; this.mouse.justRight = true; }
+      if (e.button === 0) {
+        if (this.isBombMode() && this.player && !this.player.alive) {
+          this._cycleSpectator();
+          return;
+        }
+        this.mouse.left = true; this.mouse.justLeft = true;
+      } else if (e.button === 2) {
+        this.mouse.right = true; this.mouse.justRight = true;
+      }
     });
 
     window.addEventListener('mouseup', (e) => {
@@ -498,7 +1003,8 @@ export class VoxelStrikeGame {
     bind(this.dom.btnEndMenu, () => this.returnToMenu());
     bind(this.dom.btnTogglePersp, () => this.togglePerspective());
     bind(this.dom.btnSwitchModePause, () => {
-      this.mode = this.mode === 'classic' ? 'drone' : 'classic';
+      const idx = MODE_ORDER.indexOf(this.mode);
+      this.mode = MODE_ORDER[(idx + 1) % MODE_ORDER.length];
       this._syncMenuUI();
       this.startMatch();
     });
@@ -516,10 +1022,19 @@ export class VoxelStrikeGame {
       });
     });
 
-    // Mode, Map, Perspective, Weapon selectors
+    // Mode, Player Count, Team, Map, Perspective, Weapon selectors
     this.dom.modeBtns.forEach((b) => b.addEventListener('click', () => {
       this.mode = b.dataset.mode;
       if (this.mode === 'drone' && this.mapId === 'sandstorm') this.loadMap('skyline');
+      if (this.mode === 'bomb') this.playerTeam = 'red'; // default to Attacker so player can plant C4 right away!
+      this._syncMenuUI();
+    }));
+    (this.dom.countBtns || []).forEach((b) => b.addEventListener('click', () => {
+      this.playerCount = parseInt(b.dataset.count, 10) || 8;
+      this._syncMenuUI();
+    }));
+    (this.dom.teamBtns || []).forEach((b) => b.addEventListener('click', () => {
+      this.playerTeam = b.dataset.team === 'red' ? 'red' : 'blue';
       this._syncMenuUI();
     }));
     this.dom.mapBtns.forEach((b) => b.addEventListener('click', () => {
@@ -732,11 +1247,9 @@ export class VoxelStrikeGame {
       this._updatePlaying(dt);
     } else if (this.state === 'menu') {
       if (this.lobbyTab === 'garage') {
-        // Close-up 3D showcase camera focused on the player's customized drone!
         const showcaseCenter = vec3(0, 15.5, 0);
         const angle = this.time * 0.55;
         this.camPos = vec3(Math.sin(angle) * 4.4, 16.7, Math.cos(angle) * 4.4);
-        // Offset aim slightly right so the 3D drone sits cleanly on the left side next to the garage panel
         this.camYaw = Math.atan2(showcaseCenter.x - this.camPos.x, -(showcaseCenter.z - this.camPos.z)) + 0.34;
         this.camPitch = -0.22;
         this.camRoll = 0;
@@ -761,11 +1274,25 @@ export class VoxelStrikeGame {
   }
 
   _updatePlaying(dt) {
-    this.matchTime -= dt;
-    if (this.matchTime <= 0 || this.score >= SCORE_LIMIT) {
-      this.matchTime = Math.max(0, this.matchTime);
-      this._finishMatch();
-      return;
+    // Mode-specific win / timer checks
+    if (this.mode === 'bomb') {
+      this._updateBombMode(dt);
+      if (this.state !== 'playing') return;
+    } else {
+      this.matchTime -= dt;
+      let shouldEnd = this.matchTime <= 0;
+      if (this.mode === 'tdm') {
+        if (this.teamScores.blue >= this.teamKillLimit || this.teamScores.red >= this.teamKillLimit) shouldEnd = true;
+      } else if (this.mode === 'ffa') {
+        if (this.kills >= this.ffaKillLimit || this.bots.some((b) => b.kills >= this.ffaKillLimit)) shouldEnd = true;
+      } else if (this.mode === 'drone') {
+        if (this.score >= SCORE_LIMIT) shouldEnd = true;
+      }
+      if (shouldEnd) {
+        this.matchTime = Math.max(0, this.matchTime);
+        this._finishMatch();
+        return;
+      }
     }
 
     const keyTurn = 2.2 * dt;
@@ -801,7 +1328,7 @@ export class VoxelStrikeGame {
     if (this.isPilotingDrone()) this._updatePlayerDrone(dt);
     else { this.audio.updateDroneHum(false); this._updatePlayerInfantry(dt); }
 
-    if (this.mode === 'classic') this._updateBots(dt);
+    if (this.isInfantryMode()) this._updateBots(dt);
     else this._updateEnemyDrones(dt);
 
     this._syncNetwork(dt);
@@ -815,8 +1342,10 @@ export class VoxelStrikeGame {
   _updatePlayerInfantry(dt) {
     const p = this.player;
     if (!p.alive) {
-      p.respawnTimer -= dt;
-      if (p.respawnTimer <= 0) this._spawnPlayer();
+      if (!this.isBombMode()) {
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) this._spawnPlayer();
+      }
       return;
     }
 
@@ -830,6 +1359,13 @@ export class VoxelStrikeGame {
     if (p.reloading) {
       p.reloadTimer -= dt;
       if (p.reloadTimer <= 0) { p.reloading = false; p.ammo = w.magSize; }
+    }
+
+    const isFrozen = this.isBombMode() && this.bombMatch && this.bombMatch.phase === 'freeze';
+    if (isFrozen) {
+      p.vx = 0; p.vz = 0; p.vy -= 27.5 * dt;
+      this._moveInfantryEntity(p, 0.42, 1.85, dt);
+      return;
     }
 
     const wantsAds = (this.mouse.right || this.keys['KeyX']) && !p.reloading;
@@ -900,7 +1436,8 @@ export class VoxelStrikeGame {
     const spd = Math.hypot(p.vx, p.vz);
     if (p.onGround && spd > 0.6 && !p.sliding) p.walkCycle += dt * spd * 1.15;
 
-    const wantsFire = w.auto ? (this.mouse.left || this.keys['KeyG']) : (this.mouse.justLeft || this.keys['KeyG']);
+    const isPlantingOrDefusing = this.isBombMode() && this.bombMatch && this.bombMatch.actionType;
+    const wantsFire = !isPlantingOrDefusing && (w.auto ? (this.mouse.left || this.keys['KeyG']) : (this.mouse.justLeft || this.keys['KeyG']));
     if (wantsFire && p.fireCooldown <= 0 && !p.reloading) {
       if (p.ammo > 0) this._fireInfantryWeapon();
       else this._startReload();
@@ -1002,19 +1539,19 @@ export class VoxelStrikeGame {
       let hitPeer = null;
       let isHead = false;
 
-      // Hit AI Bots
+      // Hit Hostile AI Bots only (no friendly fire!)
       for (const bot of this.bots) {
-        if (!bot.alive) continue;
+        if (!bot.alive || !this._areHostile(p, bot)) continue;
         const th = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.32, maxX: bot.x + 0.32, minY: bot.y + 1.38, maxY: bot.y + 1.96, minZ: bot.z - 0.32, maxZ: bot.z + 0.32 }, bestDist);
         if (th !== null && th < bestDist) { bestDist = th; hitBot = bot; hitPeer = null; isHead = true; }
         const tb = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.44, maxX: bot.x + 0.44, minY: bot.y, maxY: bot.y + 1.4, minZ: bot.z - 0.44, maxZ: bot.z + 0.44 }, bestDist);
         if (tb !== null && tb < bestDist) { bestDist = tb; hitBot = bot; hitPeer = null; isHead = false; }
       }
 
-      // Hit Remote Online Players!
+      // Hit Hostile Remote Online Players
       for (const peer of this.net.peers.values()) {
         const s = peer.smooth;
-        if (!s || !s.alive) continue;
+        if (!s || !s.alive || !this._areHostile(p, s)) continue;
         if (s.isDrone) {
           const td = rayIntersectAABB(rayOrigin, dir, { minX: s.x - 1.1, maxX: s.x + 1.1, minY: s.y - 0.9, maxY: s.y + 0.9, minZ: s.z - 1.1, maxZ: s.z + 1.1 }, bestDist);
           if (td !== null && td < bestDist) { bestDist = td; hitPeer = peer; hitBot = null; isHead = false; }
@@ -1040,7 +1577,7 @@ export class VoxelStrikeGame {
       if (hitBot) {
         anyHit = true; if (isHead) anyHeadshot = true;
         const dmg = Math.round(w.damage * (isHead ? w.headMult : 1));
-        if (this._damageBot(hitBot, dmg, isHead, w.short, true)) anyKill = true;
+        if (this._damageBot(hitBot, dmg, isHead, w.short, true, null)) anyKill = true;
         this._spawnSparks(endPt, isHead ? [1.0, 0.85, 0.2] : [1.0, 0.35, 0.25], isHead ? 10 : 5);
       } else if (hitPeer) {
         anyHit = true; if (isHead) anyHeadshot = true;
@@ -1073,6 +1610,7 @@ export class VoxelStrikeGame {
     this.net.send({
       type: 'hit',
       targetId: peer.id,
+      team: this.isTeamMode() ? this.playerTeam : 'ffa',
       dmg,
       headshot: isHead,
       weaponLabel,
@@ -1086,7 +1624,7 @@ export class VoxelStrikeGame {
     return false;
   }
 
-  _damageBot(bot, dmg, isHead, weaponLabel, byPlayer) {
+  _damageBot(bot, dmg, isHead, weaponLabel, byPlayer, attackerBot = null) {
     if (!bot.alive) return false;
     bot.hp -= dmg;
     bot.hurtFlash = 0.18;
@@ -1097,9 +1635,28 @@ export class VoxelStrikeGame {
       });
     }
     if (bot.hp <= 0) {
-      bot.alive = false; bot.respawnTimer = 3.2; bot.deaths++;
-      this._spawnExplosion(vec3(bot.x, bot.y + 1.0, bot.z), [0.95, 0.35, 0.22], 16, 0.9);
-      if (byPlayer) this._onPlayerKill(bot.name, weaponLabel, isHead ? 150 : 100, isHead);
+      bot.alive = false;
+      bot.respawnTimer = this.isBombMode() ? 9999 : (this.mode === 'ffa' ? 2.2 : 3.0);
+      bot.deaths++;
+      const expCol = bot.team === 'blue' ? [0.22, 0.72, 1.0] : [0.95, 0.35, 0.22];
+      this._spawnExplosion(vec3(bot.x, bot.y + 1.0, bot.z), expCol, 16, 0.9);
+
+      // Bomb mode: drop C4 if carrier died
+      if (this.isBombMode() && this.bombMatch && this.bombMatch.carrierId === bot.id) {
+        this._dropC4(bot);
+      }
+
+      if (byPlayer) {
+        this._onPlayerKill(bot.name, weaponLabel, isHead ? 150 : 100, isHead);
+      } else if (attackerBot) {
+        attackerBot.kills++;
+        attackerBot.score = (attackerBot.score || 0) + 100;
+        if (this.mode === 'tdm') {
+          if (attackerBot.team === 'blue') this.teamScores.blue++;
+          else if (attackerBot.team === 'red') this.teamScores.red++;
+        }
+        this.addKillFeed(attackerBot.name, weaponLabel, bot.name, false);
+      }
       return true;
     }
     return false;
@@ -1111,9 +1668,13 @@ export class VoxelStrikeGame {
     if (isHead) this.headshots++;
     const bonus = this.streak >= 3 ? 50 : 0;
     this.score += pts + bonus;
+    if (this.mode === 'tdm') {
+      if (this.playerTeam === 'blue') this.teamScores.blue++;
+      else this.teamScores.red++;
+    }
     this.addKillFeed('YOU', isHead ? `${weaponLabel} ⌖` : weaponLabel, victimName, true);
 
-    if (this.mode === 'classic' && this.streak > 0 && this.streak % 3 === 0 && this.killstreakDroneTimer <= 0) {
+    if ((this.mode === 'tdm' || this.mode === 'ffa') && this.streak > 0 && this.streak % 3 === 0 && this.killstreakDroneTimer <= 0) {
       this.droneStreakReady = true;
       this.showBanner('连杀奖励：改装无人机就绪！', '按 Q 键升空召唤 FPV 武装无人机', '#34d399', 3.0);
     } else if (this.streak === 2) this.showBanner('DOUBLE KILL · 双杀!', `+${pts}`, '#fbbf24', 1.6);
@@ -1142,7 +1703,6 @@ export class VoxelStrikeGame {
     d.muzzleFlash = Math.max(0, d.muzzleFlash - dt * 16);
     d.rotorAngle += dt * (d.overdriveTimer > 0 ? 64 : 42);
 
-    // Ordnance recharge
     if (d.missiles < cfg.ordnance.maxAmmo) {
       d.missileRechargeTimer += dt;
       if (d.missileRechargeTimer >= cfg.ordnance.recharge) {
@@ -1151,7 +1711,6 @@ export class VoxelStrikeGame {
       }
     }
 
-    // Heat cool down
     const coolRate = (d.overheated ? 38 : 50) * (d.overdriveTimer > 0 ? 1.5 : 1);
     d.heat = Math.max(0, d.heat - dt * coolRate);
     if (d.overheated && d.heat < 25) d.overheated = false;
@@ -1206,7 +1765,6 @@ export class VoxelStrikeGame {
     this._moveDroneEntity(d, 0.72 * cfg.frame.scale, dt);
     this.audio.updateDroneHum(true, clamp(spd / cfg.frame.maxSpeed, 0, 1.5), wantsBoost);
 
-    // Boost Rings
     for (const ring of this.map.boostRings) {
       if (ring.cooldown > 0) continue;
       if (v3Dist(d, ring) < ring.radius) {
@@ -1269,9 +1827,13 @@ export class VoxelStrikeGame {
     };
 
     const aiList = this.mode === 'drone' ? this.enemyDrones : this.bots;
-    for (const t of aiList) if (t.alive) consider(t, this.mode === 'drone' ? t.y : t.y + 1.0);
+    for (const t of aiList) {
+      if (t.alive && this._areHostile(d, t)) consider(t, this.mode === 'drone' ? t.y : t.y + 1.0);
+    }
     for (const peer of this.net.peers.values()) {
-      if (peer.smooth && peer.smooth.alive) consider(peer.smooth, peer.smooth.isDrone ? peer.smooth.y : peer.smooth.y + 1.0);
+      if (peer.smooth && peer.smooth.alive && this._areHostile(d, peer.smooth)) {
+        consider(peer.smooth, peer.smooth.isDrone ? peer.smooth.y : peer.smooth.y + 1.0);
+      }
     }
 
     if (best && best === this.lockTarget) {
@@ -1326,7 +1888,7 @@ export class VoxelStrikeGame {
       }
     } else {
       for (const bot of this.bots) {
-        if (!bot.alive) continue;
+        if (!bot.alive || !this._areHostile(d, bot)) continue;
         const t = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.55, maxX: bot.x + 0.55, minY: bot.y, maxY: bot.y + 2.0, minZ: bot.z - 0.55, maxZ: bot.z + 0.55 }, bestDist);
         if (t !== null && t < bestDist) { bestDist = t; hitTarget = bot; hitPeer = null; }
       }
@@ -1334,7 +1896,7 @@ export class VoxelStrikeGame {
 
     for (const peer of this.net.peers.values()) {
       const s = peer.smooth;
-      if (!s || !s.alive) continue;
+      if (!s || !s.alive || !this._areHostile(d, s)) continue;
       const r = s.isDrone ? 1.25 : 0.6;
       const t = rayIntersectAABB(rayOrigin, dir, { minX: s.x - r, maxX: s.x + r, minY: s.isDrone ? s.y - r : s.y, maxY: s.isDrone ? s.y + r : s.y + 2, minZ: s.z - r, maxZ: s.z + r }, bestDist);
       if (t !== null && t < bestDist) { bestDist = t; hitPeer = peer; hitTarget = null; }
@@ -1357,7 +1919,7 @@ export class VoxelStrikeGame {
       } else if (this.mode === 'drone') {
         killed = this._damageEnemyDrone(hitTarget, prim.damage, prim.short);
       } else {
-        killed = this._damageBot(hitTarget, prim.damage + 6, false, prim.short, true);
+        killed = this._damageBot(hitTarget, prim.damage + 6, false, prim.short, true, null);
       }
       this.hitmarker = { timer: 0.18, headshot: prim.id === 'railgun', kill: killed };
       if (killed) this.audio.playKill(); else this.audio.playHit(prim.id === 'railgun');
@@ -1386,6 +1948,7 @@ export class VoxelStrikeGame {
       label: ord.short,
       target,
       fromPlayer: true,
+      team: d.team,
       life: 3.4,
     });
   }
@@ -1420,18 +1983,18 @@ export class VoxelStrikeGame {
     this.audio.playEMP();
     this.empWaves.push({ x: d.x, y: d.y, z: d.z, radius: 1.0, maxRadius: core.radius, life: 0.45, maxLife: 0.45 });
     if (this.net.connected) {
-      this.net.send({ type: 'emp', x: d.x, y: d.y, z: d.z, radius: core.radius, dmg: core.damage });
+      this.net.send({ type: 'emp', team: d.team, x: d.x, y: d.y, z: d.z, radius: core.radius, dmg: core.damage });
     }
     this.missiles = this.missiles.filter((m) => m.fromPlayer || v3Dist(m, d) > core.radius);
     const targets = this.mode === 'drone' ? this.enemyDrones : this.bots;
     for (const t of targets) {
-      if (!t.alive) continue;
+      if (!t.alive || !this._areHostile(d, t)) continue;
       if (v3Dist(t, d) <= core.radius) {
         if (this.mode === 'drone') { t.stunTimer = 2.6; this._damageEnemyDrone(t, core.damage, 'EMP脉冲'); }
-        else this._damageBot(t, core.damage, false, 'EMP脉冲', true);
+        else this._damageBot(t, core.damage, false, 'EMP脉冲', true, null);
       }
     }
-    this.showBanner('EMP 电磁脉冲释放', '周围敌机已瘫痪', '#38bdf8', 1.3);
+    this.showBanner('EMP 电磁脉冲释放', '周围敌方单位已受冲击', '#38bdf8', 1.3);
   }
 
   _damageEnemyDrone(ed, dmg, weaponLabel) {
@@ -1465,10 +2028,15 @@ export class VoxelStrikeGame {
     }
 
     if (target.hp <= 0) {
-      target.hp = 0; target.alive = false; target.respawnTimer = 2.6;
+      target.hp = 0; target.alive = false;
+      target.respawnTimer = this.isBombMode() ? 9999 : (this.mode === 'ffa' ? 2.2 : 2.6);
       this.deaths++; this.streak = 0;
       if (attackerPos && typeof attackerPos.kills === 'number') {
         attackerPos.kills++; attackerPos.score = (attackerPos.score || 0) + 100;
+      }
+      if (this.mode === 'tdm') {
+        const enemyTeam = this.playerTeam === 'blue' ? 'red' : 'blue';
+        this.teamScores[enemyTeam]++;
       }
       if (remoteAttackerId && this.net.connected) {
         this.net.send({ type: 'kill', killerId: remoteAttackerId, victimName: this.net.playerName, weaponLabel: isDrone ? '空战击坠' : '击杀' });
@@ -1477,73 +2045,228 @@ export class VoxelStrikeGame {
       this._spawnExplosion(target, [0.95, 0.32, 0.22], 22, 1.2);
       this.addKillFeed(attackerName, isDrone ? '击坠' : '击杀', 'YOU', false);
 
+      // Bomb mode: drop C4 if player was carrying it
+      if (this.isBombMode() && this.bombMatch && this.bombMatch.carrierId === 'player') {
+        this._dropC4(target);
+      }
+
       if (this.killstreakDroneTimer > 0) {
         this.killstreakDroneTimer = 0;
         this.audio.updateDroneHum(false);
         this.showBanner('战术无人机被击毁', '已切回地面突击手', '#ef4444', 2.0);
+      } else if (this.isBombMode()) {
+        this.showBanner(`被 ${attackerName} 击败`, '进入观战模式 · 等待下回合复活', '#ef4444', 2.6);
       } else {
-        this.showBanner(`被 ${attackerName} 击败`, '2.5 秒后重新部署...', '#ef4444', 2.4);
+        this.showBanner(`被 ${attackerName} 击败`, '即将重新部署...', '#ef4444', 2.2);
       }
     }
   }
 
-  // ===== AI INFANTRY & DRONES =====
+  // ===== AI INFANTRY (TDM / BOMB / FFA) & DRONES =====
+  _findBotEnemyTarget(bot, eye) {
+    const candidates = [];
+    const pTarget = this.killstreakDroneTimer > 0 && this.drone && this.drone.alive ? this.drone : this.player;
+    if (pTarget && pTarget.alive && this._areHostile(bot, pTarget)) {
+      const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.3;
+      const dist = v3Dist(eye, vec3(pTarget.x, ty, pTarget.z));
+      if (dist < 66) candidates.push({ ent: pTarget, kind: 'player', ty, dist });
+    }
+    for (const other of this.bots) {
+      if (other === bot || !other.alive || !this._areHostile(bot, other)) continue;
+      const ty = other.y + 1.3;
+      const dist = v3Dist(eye, vec3(other.x, ty, other.z));
+      if (dist < 66) candidates.push({ ent: other, kind: 'bot', ty, dist });
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.dist - b.dist);
+    const maxCheck = Math.min(candidates.length, 3);
+    for (let i = 0; i < maxCheck; i++) {
+      const c = candidates[i];
+      const to = v3Sub(vec3(c.ent.x, c.ty, c.ent.z), eye);
+      const d = Math.max(c.dist, 0.01);
+      if (this._raycastWorld(eye, v3Scale(to, 1 / d), d) >= d - 0.85) {
+        return c;
+      }
+    }
+    return null;
+  }
+
+  _pickBombObjectiveWaypoint(bot) {
+    const bm = this.bombMatch;
+    const sites = this.map.bombSites || [];
+    if (!bm || sites.length === 0) return vec3((Math.random() - 0.5) * 70, 0, (Math.random() - 0.5) * 70);
+
+    const getSite = (id) => sites.find((s) => s.id === id) || sites[0];
+
+    if (bot.team === 'red') {
+      // Attackers
+      if (bm.bombState === 'planted' && bm.bombPos) {
+        // Guard around planted C4
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 4 + Math.random() * 7;
+        return vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
+      }
+      if (bm.bombState === 'dropped' && bm.bombPos) {
+        // Go pick up dropped C4
+        return vec3(bm.bombPos.x, 0, bm.bombPos.z);
+      }
+      const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
+      const jitter = bm.carrierId === bot.id ? 1.5 : 5.5;
+      return vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
+    } else {
+      // Defenders (Blue)
+      if (bm.bombState === 'planted' && bm.bombPos) {
+        // Rush to planted C4 to defuse!
+        return vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
+      }
+      const site = getSite(bot.siteGoal || 'A');
+      return vec3(site.x + (Math.random() - 0.5) * 10, 0, site.z + (Math.random() - 0.5) * 10);
+    }
+  }
+
   _updateBots(dt) {
-    const pTarget = this.killstreakDroneTimer > 0 && this.drone.alive ? this.drone : this.player;
+    const bm = this.isBombMode() ? this.bombMatch : null;
+    const isFrozen = bm && bm.phase === 'freeze';
+
     for (const bot of this.bots) {
       bot.muzzleFlash = Math.max(0, bot.muzzleFlash - dt * 12);
       bot.hurtFlash = Math.max(0, bot.hurtFlash - dt);
+
       if (!bot.alive) {
-        bot.respawnTimer -= dt;
-        if (bot.respawnTimer <= 0) {
-          const sp = this.map.infantrySpawns[Math.floor(Math.random() * this.map.infantrySpawns.length)];
-          bot.x = sp.x + (Math.random() - 0.5) * 3; bot.y = sp.y; bot.z = sp.z + (Math.random() - 0.5) * 3;
-          bot.vx = bot.vy = bot.vz = 0; bot.hp = INFANTRY_WEAPONS[bot.weaponId].maxHp; bot.alive = true;
+        if (!this.isBombMode()) {
+          bot.respawnTimer -= dt;
+          if (bot.respawnTimer <= 0) {
+            const sp = this._pickSpawnPoint(bot.team, null);
+            bot.x = sp.x + (Math.random() - 0.5) * 2.2; bot.y = sp.y; bot.z = sp.z + (Math.random() - 0.5) * 2.2;
+            bot.vx = bot.vy = bot.vz = 0;
+            bot.hp = INFANTRY_WEAPONS[bot.weaponId].maxHp;
+            bot.alive = true;
+            bot.cachedTarget = null;
+          }
         }
         continue;
       }
-      bot.aiTimer -= dt; bot.jumpTimer -= dt; bot.fireCooldown -= dt;
+
+      if (isFrozen) {
+        bot.vx = 0; bot.vz = 0; bot.vy -= 27.5 * dt;
+        this._moveInfantryEntity(bot, 0.42, 1.85, dt);
+        continue;
+      }
+
+      bot.aiTimer -= dt; bot.jumpTimer -= dt; bot.fireCooldown -= dt; bot.losTimer -= dt;
       const eye = vec3(bot.x, bot.y + 1.55, bot.z);
-      let seesPlayer = false, distToPlayer = 999;
-      if (pTarget && pTarget.alive) {
-        const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.3;
-        const toP = v3Sub(vec3(pTarget.x, ty, pTarget.z), eye);
-        distToPlayer = v3Len(toP);
-        if (distToPlayer < 65 && this._raycastWorld(eye, v3Scale(toP, 1 / Math.max(distToPlayer, 0.01)), distToPlayer) >= distToPlayer - 0.8) {
-          seesPlayer = true;
+
+      // Refresh LOS target at ~10Hz per bot for smooth 16-player performance
+      if (bot.losTimer <= 0) {
+        bot.losTimer = 0.09 + Math.random() * 0.05;
+        bot.cachedTarget = this._findBotEnemyTarget(bot, eye);
+      } else if (bot.cachedTarget && (!bot.cachedTarget.ent || !bot.cachedTarget.ent.alive)) {
+        bot.cachedTarget = null;
+      }
+
+      const tgt = bot.cachedTarget;
+      let performingBombAction = false;
+
+      // Bomb Mode AI planting / defusing logic
+      if (bm && (bm.phase === 'live' || bm.phase === 'planted')) {
+        // AI Attacker with C4 plants when inside site and no close threat
+        if (bm.phase === 'live' && bm.bombState === 'carried' && bm.carrierId === bot.id) {
+          const site = (this.map.bombSites || []).find((s) => Math.hypot(bot.x - s.x, bot.z - s.z) <= s.radius - 0.5);
+          if (site && (!tgt || tgt.dist > 14)) {
+            performingBombAction = true;
+            if (bm.botActorId !== bot.id) { bm.botActorId = bot.id; bm.botActionTimer = 0; }
+            bm.botActionTimer += dt;
+            if (bm.botActionTimer >= BOMB_PLANT_TIME) {
+              bot.score = (bot.score || 0) + 150;
+              this._onBombPlanted(site, bot, bot.name);
+            }
+          } else if (bm.botActorId === bot.id) {
+            bm.botActorId = null; bm.botActionTimer = 0;
+          }
+        }
+        // AI Defender defuses when near planted C4 and no immediate close attacker
+        if (bm.phase === 'planted' && bm.bombState === 'planted' && bm.bombPos && bot.team === 'blue') {
+          const dBomb = v3Dist(bot, bm.bombPos);
+          if (dBomb <= 3.0 && (!tgt || tgt.dist > 12) && (!bm.botActorId || bm.botActorId === bot.id)) {
+            performingBombAction = true;
+            if (bm.botActorId !== bot.id) { bm.botActorId = bot.id; bm.botActionTimer = 0; }
+            bm.botActionTimer += dt;
+            if (bm.botActionTimer >= BOMB_DEFUSE_TIME) {
+              bm.bombState = 'defused';
+              bot.score = (bot.score || 0) + 200;
+              this.addKillFeed(bot.name, '拆除 C4', `${bm.plantedSite}区解除`, false);
+              this._endBombRound('blue', 'C4 已被拆除');
+              return;
+            }
+          } else if (bm.botActorId === bot.id) {
+            bm.botActorId = null; bm.botActionTimer = 0;
+          }
         }
       }
+
       if (bot.aiTimer <= 0) {
-        bot.aiTimer = 1.1 + Math.random() * 1.4;
+        bot.aiTimer = 1.0 + Math.random() * 1.4;
         bot.strafeDir = Math.random() > 0.5 ? 1 : -1;
-        if (!seesPlayer) bot.waypoint = vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
+        if (!tgt) {
+          bot.waypoint = this.isBombMode()
+            ? this._pickBombObjectiveWaypoint(bot)
+            : vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
+        }
       }
+
       let moveX = 0, moveZ = 0;
-      if (seesPlayer) {
-        bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(pTarget.x - bot.x, -(pTarget.z - bot.z)), dt * 6.5);
+      if (performingBombAction) {
+        moveX = 0; moveZ = 0;
+      } else if (tgt) {
+        const te = tgt.ent;
+        const distToTarget = v3Dist(eye, vec3(te.x, tgt.ty, te.z));
+        bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(te.x - bot.x, -(te.z - bot.z)), dt * 6.8);
         const right = rightFromYaw(bot.yaw), fwd = { x: Math.sin(bot.yaw), z: -Math.cos(bot.yaw) };
         moveX = right.x * bot.strafeDir * 0.8; moveZ = right.z * bot.strafeDir * 0.8;
-        if (distToPlayer > 22) { moveX += fwd.x * 0.6; moveZ += fwd.z * 0.6; }
-        else if (distToPlayer < 9) { moveX -= fwd.x * 0.5; moveZ -= fwd.z * 0.5; }
+        if (distToTarget > 22) { moveX += fwd.x * 0.6; moveZ += fwd.z * 0.6; }
+        else if (distToTarget < 9) { moveX -= fwd.x * 0.5; moveZ -= fwd.z * 0.5; }
+
         if (bot.fireCooldown <= 0) {
           const w = INFANTRY_WEAPONS[bot.weaponId];
-          bot.fireCooldown = Math.max(w.fireRate * 2.4, 0.32) + Math.random() * 0.25;
+          bot.fireCooldown = Math.max(w.fireRate * 2.4, 0.34) + Math.random() * 0.25;
           bot.muzzleFlash = 1.0;
-          const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.25;
-          const aim = v3Norm({ x: pTarget.x - eye.x + (Math.random() - 0.5) * 2.4, y: ty - eye.y + (Math.random() - 0.5) * 1.4, z: pTarget.z - eye.z + (Math.random() - 0.5) * 2.4 });
-          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToPlayer + 2, 70)));
-          this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: [1.0, 0.35, 0.22], thickness: 0.032, life: 0.12, maxLife: 0.12 });
-          if (Math.random() < clamp(0.46 - distToPlayer * 0.0055 - Math.hypot(pTarget.vx, pTarget.vz) * 0.01, 0.12, 0.45)) {
-            this._damagePlayer(w.id === 'sniper' ? 24 : (w.id === 'shotgun' ? 16 : 9), bot, bot.name);
+          const ty = tgt.kind === 'player' && this.killstreakDroneTimer > 0 ? te.y : te.y + 1.25;
+          const aim = v3Norm({
+            x: te.x - eye.x + (Math.random() - 0.5) * 2.3,
+            y: ty - eye.y + (Math.random() - 0.5) * 1.3,
+            z: te.z - eye.z + (Math.random() - 0.5) * 2.3,
+          });
+          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, 70)));
+          const tracerCol = bot.team === 'blue' ? [0.24, 0.80, 1.0] : (bot.team === 'red' ? [1.0, 0.35, 0.22] : [1.0, 0.68, 0.22]);
+          this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol, thickness: 0.032, life: 0.12, maxLife: 0.12 });
+
+          const hitChance = clamp(0.45 - distToTarget * 0.0052 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.12, 0.44);
+          if (Math.random() < hitChance) {
+            const dmg = w.id === 'sniper' ? 26 : (w.id === 'shotgun' ? 18 : 11);
+            if (tgt.kind === 'player') {
+              this._damagePlayer(dmg, bot, bot.name);
+            } else {
+              this._damageBot(te, dmg + 4, Math.random() < 0.16, w.short, false, bot);
+            }
           }
         }
       } else {
         const dx = bot.waypoint.x - bot.x, dz = bot.waypoint.z - bot.z, dLen = Math.hypot(dx, dz);
-        if (dLen < 3.5) bot.waypoint = vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
-        else { moveX = dx / dLen; moveZ = dz / dLen; bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5); }
+        if (dLen < 3.0) {
+          bot.waypoint = this.isBombMode()
+            ? this._pickBombObjectiveWaypoint(bot)
+            : vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
+        } else {
+          moveX = dx / dLen; moveZ = dz / dLen;
+          bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5);
+        }
       }
-      bot.vx = damp(bot.vx, moveX * 7.4, 8, dt); bot.vz = damp(bot.vz, moveZ * 7.4, 8, dt);
-      if (bot.jumpTimer <= 0 && bot.onGround) { bot.jumpTimer = 2.0 + Math.random() * 2.5; if (Math.random() < 0.45) bot.vy = 9.5; }
+
+      bot.vx = damp(bot.vx, moveX * 7.6, 8, dt); bot.vz = damp(bot.vz, moveZ * 7.6, 8, dt);
+      if (!performingBombAction && bot.jumpTimer <= 0 && bot.onGround) {
+        bot.jumpTimer = 2.0 + Math.random() * 2.5;
+        if (Math.random() < 0.4) bot.vy = 9.5;
+      }
       bot.vy -= 27.5 * dt;
       this._moveInfantryEntity(bot, 0.42, 1.85, dt);
       const spd = Math.hypot(bot.vx, bot.vz);
@@ -1628,13 +2351,13 @@ export class VoxelStrikeGame {
       const enemies = this.mode === 'drone' ? this.enemyDrones : this.bots;
       if (!hit && m.fromPlayer) {
         for (const e of enemies) {
-          if (!e.alive) continue;
+          if (!e.alive || !this._areHostile(m, e)) continue;
           const ey = this.mode === 'drone' ? e.y : e.y + 1.0;
           if (v3Dist(m, vec3(e.x, ey, e.z)) < (e.radius || 1.1) + 1.2) { hit = true; break; }
         }
         for (const peer of this.net.peers.values()) {
           const s = peer.smooth;
-          if (s && s.alive && v3Dist(m, vec3(s.x, s.isDrone ? s.y : s.y + 1, s.z)) < 1.8) { hit = true; break; }
+          if (s && s.alive && this._areHostile(m, s) && v3Dist(m, vec3(s.x, s.isDrone ? s.y : s.y + 1, s.z)) < 1.8) { hit = true; break; }
         }
       }
 
@@ -1645,19 +2368,19 @@ export class VoxelStrikeGame {
         this.screenShake = Math.min(0.4, this.screenShake + 0.18);
         let anyHit = false, anyKill = false;
         for (const e of enemies) {
-          if (!e.alive) continue;
+          if (!e.alive || !this._areHostile(m, e)) continue;
           const ey = this.mode === 'drone' ? e.y : e.y + 1.0;
           const d = v3Dist(m, vec3(e.x, ey, e.z));
           if (d <= m.radius) {
             anyHit = true;
             if (m.stun > 0 && this.mode === 'drone') e.stunTimer = Math.max(e.stunTimer || 0, m.stun);
             const dmg = Math.round(m.damage * (1 - d / (m.radius * 1.35)));
-            if (this.mode === 'drone' ? this._damageEnemyDrone(e, dmg, m.label) : this._damageBot(e, dmg, false, m.label, true)) anyKill = true;
+            if (this.mode === 'drone' ? this._damageEnemyDrone(e, dmg, m.label) : this._damageBot(e, dmg, false, m.label, true, null)) anyKill = true;
           }
         }
         for (const peer of this.net.peers.values()) {
           const s = peer.smooth;
-          if (!s || !s.alive) continue;
+          if (!s || !s.alive || !this._areHostile(m, s)) continue;
           const d = v3Dist(m, vec3(s.x, s.isDrone ? s.y : s.y + 1, s.z));
           if (d <= m.radius) {
             anyHit = true;
@@ -1735,6 +2458,34 @@ export class VoxelStrikeGame {
       return;
     }
 
+    // Spectator Camera when eliminated in Bomb Mode
+    if (this.isBombMode() && this.player && !this.player.alive) {
+      const spec = this._getSpectateTarget();
+      if (spec) {
+        const head = vec3(spec.x, spec.y + 1.75, spec.z);
+        const fwd = forwardFromYawPitch(spec.yaw, -0.15);
+        const right = rightFromYaw(spec.yaw);
+        const desired = vec3(head.x - fwd.x * 4.5 + right.x * 0.8, head.y + 1.1, head.z - fwd.z * 4.5 + right.z * 0.8);
+        const ray = v3Sub(desired, head), dist = v3Len(ray);
+        const safe = Math.max(1.1, this._raycastWorld(head, v3Scale(ray, 1 / Math.max(dist, 0.01)), dist) - 0.35);
+        this.camPos = v3Add(head, v3Scale(ray, safe / Math.max(dist, 0.01)));
+        this.camYaw = this._lerpAngle(this.camYaw, spec.yaw, dt * 8);
+        this.camPitch = damp(this.camPitch, -0.16, 8, dt);
+        this.camRoll = damp(this.camRoll, 0, 8, dt);
+        this.currentFov = damp(this.currentFov, 76, 8, dt);
+        return;
+      } else if (this.bombMatch && this.bombMatch.bombPos) {
+        const bp = this.bombMatch.bombPos;
+        const ang = this.time * 0.65;
+        this.camPos = vec3(bp.x + Math.sin(ang) * 9, bp.y + 5.5, bp.z + Math.cos(ang) * 9);
+        this.camYaw = Math.atan2(bp.x - this.camPos.x, -(bp.z - this.camPos.z));
+        this.camPitch = -0.45;
+        this.camRoll = 0;
+        this.currentFov = 74;
+        return;
+      }
+    }
+
     const p = this.player, w = INFANTRY_WEAPONS[p.weaponId], spd = Math.hypot(p.vx, p.vz);
     this.currentFov = damp(this.currentFov, lerp(this.fovBase + (p.sliding ? 9 : clamp((spd - 12) * 0.8, 0, 10)), w.adsFov, p.adsAmount), 14, dt);
     this.camYaw = p.yaw; this.camPitch = p.pitch;
@@ -1787,7 +2538,6 @@ export class VoxelStrikeGame {
     // Live 3D Drone Garage Showcase when in Garage tab!
     if (this.state === 'menu' && this.lobbyTab === 'garage') {
       const hoverY = 15.6 + Math.sin(this.time * 2.4) * 0.18;
-      // Glowing holographic turntable pedestal
       r.pushBox(0, 14.3, 0, 3.2, 0.16, 3.2, 0.12, 0.18, 0.26, 0.9, TEX.METAL, 0.2, this.time * 0.4, 0, 0);
       r.pushBox(0, 14.42, 0, 2.5, 0.06, 2.5, this.droneCfg.paint.accent[0], this.droneCfg.paint.accent[1], this.droneCfg.paint.accent[2], 0.55, TEX.SOLID, 1.0, -this.time * 0.6, 0, 0);
       this._drawCustomDrone({
@@ -1798,7 +2548,7 @@ export class VoxelStrikeGame {
       }, this.droneCfg, true);
     }
 
-    // Boost Rings
+    // Boost Rings (Drone Mode & Lobby Flyover)
     if (this.mode === 'drone' || (this.state === 'menu' && this.lobbyTab !== 'garage')) {
       for (const ring of this.map.boostRings) {
         const active = ring.cooldown <= 0;
@@ -1811,10 +2561,49 @@ export class VoxelStrikeGame {
       }
     }
 
-    // Classic Mode Entities
-    if (this.state !== 'menu' && this.mode === 'classic') {
+    // Bomb Sites A & B + C4 3D Models in Bomb Mode
+    if (this.state !== 'menu' && this.isBombMode() && this.map.bombSites) {
+      const bm = this.bombMatch;
+      for (const site of this.map.bombSites) {
+        const isPlantedHere = bm && bm.bombState === 'planted' && bm.plantedSite === site.id;
+        const pulse = 0.55 + 0.45 * Math.sin(this.time * (isPlantedHere ? 9 : 3));
+        const col = isPlantedHere ? [1.0, 0.20, 0.18] : (site.id === 'A' ? [0.98, 0.74, 0.16] : [0.96, 0.46, 0.18]);
+        const rad = site.radius * 0.85;
+        // Glowing hazard border perimeter on floor
+        r.pushBox(site.x, site.y + 0.06, site.z - rad, rad * 2, 0.08, 0.35, col[0], col[1], col[2], 0.75, TEX.HAZARD, 0.65);
+        r.pushBox(site.x, site.y + 0.06, site.z + rad, rad * 2, 0.08, 0.35, col[0], col[1], col[2], 0.75, TEX.HAZARD, 0.65);
+        r.pushBox(site.x - rad, site.y + 0.06, site.z, 0.35, 0.08, rad * 2, col[0], col[1], col[2], 0.75, TEX.HAZARD, 0.65);
+        r.pushBox(site.x + rad, site.y + 0.06, site.z, 0.35, 0.08, rad * 2, col[0], col[1], col[2], 0.75, TEX.HAZARD, 0.65);
+        // Subtle floor fill + corner beacons
+        r.pushBox(site.x, site.y + 0.03, site.z, rad * 1.9, 0.04, rad * 1.9, col[0], col[1], col[2], 0.16, TEX.SOLID, 0.5);
+        [[-rad, -rad], [rad, -rad], [-rad, rad], [rad, rad]].forEach(([cx, cz]) => {
+          r.pushBox(site.x + cx, site.y + 1.1, site.z + cz, 0.24, 2.2, 0.24, col[0], col[1], col[2], 0.5 + pulse * 0.35, TEX.SOLID, 0.9);
+        });
+      }
+
+      // Render Dropped or Planted C4 Charge in 3D!
+      if (bm && bm.bombPos && (bm.bombState === 'dropped' || bm.bombState === 'planted')) {
+        const bp = bm.bombPos;
+        const isPlanted = bm.bombState === 'planted';
+        const blinkFreq = isPlanted ? (bm.bombTimer <= 5 ? 24 : (bm.bombTimer <= 12 ? 12 : 6)) : 4;
+        const ledOn = Math.sin(this.time * blinkFreq) > 0;
+        const rot = isPlanted ? 0 : this.time * 1.8;
+        const by = bp.y + (isPlanted ? 0.16 : 0.32 + Math.sin(this.time * 3.5) * 0.08);
+        // C4 explosive brick + straps + blinking LED beacon
+        r.pushBox(bp.x, by, bp.z, 0.56, 0.24, 0.38, 0.24, 0.28, 0.22, 1.0, TEX.METAL, 0.1, rot, 0, 0);
+        r.pushBox(bp.x, by + 0.14, bp.z, 0.28, 0.08, 0.22, 0.95, 0.74, 0.16, 1.0, TEX.SOLID, 0.45, rot, 0, 0);
+        if (ledOn) {
+          const ledCol = isPlanted ? [1.0, 0.16, 0.14] : [1.0, 0.85, 0.16];
+          r.pushBox(bp.x, by + 0.22, bp.z, 0.18, 0.14, 0.18, ledCol[0], ledCol[1], ledCol[2], 1.0, TEX.SOLID, 1.0, rot, 0, 0);
+          r.pushBox(bp.x, by + 0.95, bp.z, 0.12, 1.5, 0.12, ledCol[0], ledCol[1], ledCol[2], 0.38, TEX.SOLID, 1.0);
+        }
+      }
+    }
+
+    // Infantry Mode Entities (TDM / Bomb / FFA)
+    if (this.state !== 'menu' && this.isInfantryMode()) {
       if (this.player.alive && (this.perspective === 'tps' || this.killstreakDroneTimer > 0)) this._drawSoldier(this.player, 'player');
-      for (const bot of this.bots) if (bot.alive) this._drawSoldier(bot, 'enemy');
+      for (const bot of this.bots) if (bot.alive) this._drawSoldier(bot, 'bot');
       if (this.killstreakDroneTimer > 0 && this.drone.alive && this.perspective === 'tps') this._drawCustomDrone(this.drone, this.droneCfg, true);
     }
 
@@ -1879,8 +2668,20 @@ export class VoxelStrikeGame {
     const r = this.renderer;
     const w = INFANTRY_WEAPONS[ent.weaponId || 'ar'] || INFANTRY_WEAPONS.ar;
     const hurt = (ent.hurtFlash || 0) > 0;
-    const bodyCol = hurt ? [1, 1, 1] : (kind === 'player' ? [0.18, 0.46, 0.74] : (kind === 'peer' ? [0.15, 0.62, 0.48] : [0.78, 0.24, 0.20]));
-    const trimCol = hurt ? [1, 1, 1] : (kind === 'player' ? [0.20, 0.86, 0.98] : (kind === 'peer' ? [0.25, 0.98, 0.65] : [1.0, 0.62, 0.18]));
+
+    let bodyCol, trimCol;
+    if (hurt) {
+      bodyCol = [1, 1, 1];
+      trimCol = [1, 1, 1];
+    } else if (this.isTeamMode()) {
+      const isBlue = ent.team === 'blue';
+      bodyCol = isBlue ? [0.16, 0.46, 0.78] : [0.78, 0.22, 0.20];
+      trimCol = isBlue ? [0.22, 0.88, 1.0] : [1.0, 0.62, 0.18];
+    } else {
+      bodyCol = kind === 'player' ? [0.18, 0.46, 0.74] : (kind === 'peer' ? [0.15, 0.62, 0.48] : [0.78, 0.28, 0.24]);
+      trimCol = kind === 'player' ? [0.20, 0.86, 0.98] : (kind === 'peer' ? [0.25, 0.98, 0.65] : [1.0, 0.70, 0.20]);
+    }
+
     const legSwing = Math.sin(ent.walkCycle || 0) * 0.55;
     const crouchOff = ent.crouching ? -0.35 : 0;
     const right = rightFromYaw(ent.yaw), fwd = { x: Math.sin(ent.yaw), z: -Math.cos(ent.yaw) };
@@ -1893,6 +2694,11 @@ export class VoxelStrikeGame {
     const ty = ent.y + 1.05 + crouchOff;
     r.pushBox(ent.x, ty, ent.z, 0.66, 0.72, 0.38, bodyCol[0], bodyCol[1], bodyCol[2], 1, TEX.CONCRETE, 0, ent.yaw, 0, 0);
     r.pushBox(ent.x + fwd.x * 0.19, ty + 0.08, ent.z + fwd.z * 0.19, 0.42, 0.30, 0.08, trimCol[0], trimCol[1], trimCol[2], 1, TEX.SOLID, 0.35, ent.yaw, 0, 0);
+
+    // Draw visible C4 backpack on the C4 carrier's back in Bomb Mode
+    if (this.isBombMode() && this.bombMatch && this.bombMatch.bombState === 'carried' && this.bombMatch.carrierId === ent.id) {
+      r.pushBox(ent.x - fwd.x * 0.26, ty + 0.04, ent.z - fwd.z * 0.26, 0.34, 0.40, 0.18, 0.96, 0.74, 0.16, 1, TEX.HAZARD, 0.5, ent.yaw, 0, 0);
+    }
 
     const hideHead = kind === 'player' && this.perspective === 'tps' && this.killstreakDroneTimer <= 0 && (this.tpsCamDist || 4) < 1.35;
     if (!hideHead) {
@@ -1908,7 +2714,6 @@ export class VoxelStrikeGame {
     if (ent.muzzleFlash > 0.1) r.pushBox(wx + fwd.x * 0.72, wy + 0.02, wz + fwd.z * 0.72, 0.26, 0.26, 0.26, 1.0, 0.85, 0.3, 0.9, TEX.SOLID, 1.0);
   }
 
-  // Draws customized player / remote peer / garage showcase drone reflecting EVERY mod slot visually!
   _drawCustomDrone(d, cfg, isLocal) {
     const r = this.renderer;
     const f = cfg.frame, p = cfg.paint, prim = cfg.primary, ord = cfg.ordnance;
@@ -1916,16 +2721,12 @@ export class VoxelStrikeGame {
     const ac = d.hurtFlash > 0 ? [1, 1, 1] : p.accent;
     const bc = d.hurtFlash > 0 ? [1, 1, 1] : p.body;
 
-    // Main Chassis (scales by Viper / Hornet / Titan!)
     r.pushBox(d.x, d.y, d.z, f.bodyW, 0.26 * sc, f.bodyL, bc[0], bc[1], bc[2], 1, TEX.METAL, 0, yaw, pitch, roll);
-    // Heavy armor side plates for Titan
     if (f.id === 'titan') {
       r.pushBox(d.x, d.y + 0.05, d.z, f.bodyW * 1.24, 0.22, f.bodyL * 0.65, bc[0] * 1.25, bc[1] * 1.25, bc[2] * 1.25, 1, TEX.CONCRETE, 0, yaw, pitch, roll);
     }
-    // Glowing canopy core
     r.pushBox(d.x, d.y + 0.14 * sc, d.z, f.bodyW * 0.62, 0.13 * sc, f.bodyL * 0.58, ac[0], ac[1], ac[2], 1, TEX.SOLID, 0.95, yaw, pitch, roll);
 
-    // 4 Arms + Spinning Rotors
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     [0.25, 0.75, 1.25, 1.75].forEach((m, i) => {
       const a = Math.PI * m, lx = Math.cos(a) * f.armDist, lz = Math.sin(a) * f.armDist;
@@ -1937,30 +2738,24 @@ export class VoxelStrikeGame {
       r.pushBox(wx, wy + 0.20 * sc, wz, 0.14 * sc, 0.03 * sc, 0.98 * sc, 0.88, 0.95, 1.0, 0.58, TEX.SOLID, 0.65, spin, 0, 0);
     });
 
-    // Primary Weapon Nose Mount (visually distinct per weapon mod!)
     const fwd = forwardFromYawPitch(yaw, 0), rt = rightFromYaw(yaw);
     if (prim.id === 'railgun') {
-      // Long glowing twin-rail electromagnetic barrel!
       r.pushBox(d.x + fwd.x * 0.82 * sc, d.y - 0.16 * sc, d.z + fwd.z * 0.82 * sc, 0.16 * sc, 0.16 * sc, 1.15 * sc, 0.18, 0.22, 0.28, 1, TEX.METAL, 0, yaw, d.pitch * 0.4, 0);
       r.pushBox(d.x + fwd.x * 0.92 * sc, d.y - 0.16 * sc, d.z + fwd.z * 0.92 * sc, 0.08 * sc, 0.06 * sc, 1.05 * sc, 0.45, 0.88, 1.0, 1, TEX.SOLID, 1.0, yaw, d.pitch * 0.4, 0);
     } else if (prim.id === 'gatling') {
-      // Heavy rotary minigun pod!
       r.pushBox(d.x + fwd.x * 0.65 * sc, d.y - 0.18 * sc, d.z + fwd.z * 0.65 * sc, 0.30 * sc, 0.26 * sc, 0.72 * sc, 0.24, 0.24, 0.26, 1, TEX.METAL, 0, yaw, d.pitch * 0.4, this.time * 10);
       r.pushBox(d.x + fwd.x * 0.88 * sc, d.y - 0.18 * sc, d.z + fwd.z * 0.88 * sc, 0.22 * sc, 0.22 * sc, 0.14 * sc, 1.0, 0.68, 0.18, 1, TEX.SOLID, 0.85, yaw, d.pitch * 0.4, 0);
     } else {
-      // Twin pulse autocannons
       [-0.28, 0.28].forEach((side) => {
         r.pushBox(d.x + fwd.x * 0.56 * sc + rt.x * side * sc, d.y - 0.15 * sc, d.z + fwd.z * 0.56 * sc + rt.z * side * sc, 0.12 * sc, 0.12 * sc, 0.56 * sc, 0.18, 0.22, 0.28, 1, TEX.METAL, 0, yaw, d.pitch * 0.4, 0);
       });
     }
 
-    // Side Ordnance Pods (missile / swarm / shockbomb colors)
     [-0.48, 0.48].forEach((side) => {
       const podLen = ord.id === 'swarm' ? 0.58 : 0.42;
       r.pushBox(d.x + rt.x * side * sc, d.y - 0.14 * sc, d.z + rt.z * side * sc, 0.18 * sc, 0.16 * sc, podLen * sc, ord.color[0], ord.color[1], ord.color[2], 1, TEX.SOLID, 0.55, yaw, pitch, roll);
     });
 
-    // Active Shield / Overdrive visual aura!
     if ((d.shieldTimer || 0) > 0) {
       r.pushBox(d.x, d.y, d.z, 2.2 * sc, 1.3 * sc, 2.2 * sc, 0.20, 0.96, 0.68, 0.22, TEX.SOLID, 0.95, this.time * 2, 0, 0);
     }
@@ -2024,10 +2819,11 @@ export class VoxelStrikeGame {
     if (this.empFlash > 0.01) { ctx.fillStyle = `rgba(34,211,238,${this.empFlash * 0.18})`; ctx.fillRect(0, 0, w, h); }
 
     const isSniperScoped = !this.isPilotingDrone() && this.perspective === 'fps' &&
-      this.player && INFANTRY_WEAPONS[this.player.weaponId].scope && this.player.adsAmount > 0.72;
+      this.player && this.player.alive && INFANTRY_WEAPONS[this.player.weaponId].scope && this.player.adsAmount > 0.72;
     if (isSniperScoped) this._drawSniperScope(ctx, w, h, dpr);
     if (this.isPilotingDrone()) this._drawFPVAvionics(ctx, w, h, dpr);
-    if (this.mode === 'classic') this._drawEnemyBars(ctx, w, h, dpr);
+    if (this.isInfantryMode()) this._drawEnemyBars(ctx, w, h, dpr);
+    if (this.isBombMode()) this._drawBombMarkers(ctx, w, h, dpr);
 
     // Floating damage numbers
     ctx.save();
@@ -2050,7 +2846,9 @@ export class VoxelStrikeGame {
       ctx.restore();
     }
 
-    if (!isSniperScoped) this._drawCrosshair(ctx, cx, cy, dpr);
+    if (!isSniperScoped && (this.isPilotingDrone() || (this.player && this.player.alive))) {
+      this._drawCrosshair(ctx, cx, cy, dpr);
+    }
 
     if (this.banner.timer > 0) {
       ctx.save(); ctx.globalAlpha = clamp(this.banner.timer * 2.5, 0, 1); ctx.textAlign = 'center';
@@ -2062,6 +2860,54 @@ export class VoxelStrikeGame {
     }
 
     this._drawMinimap(ctx, dpr);
+  }
+
+  _drawBombMarkers(ctx, w, h, dpr) {
+    const bm = this.bombMatch;
+    if (!bm || !this.map.bombSites) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+
+    for (const site of this.map.bombSites) {
+      const sc = projectToScreen(vec3(site.x, site.y + 3.0, site.z), this.lastViewProj, w, h);
+      if (!sc || !sc.inView) continue;
+      const dist = Math.round(v3Dist(this.camPos, site));
+      const plantedHere = bm.bombState === 'planted' && bm.plantedSite === site.id;
+      const col = plantedHere ? '#ef4444' : '#fbbf24';
+      const r = 14 * dpr;
+      ctx.fillStyle = plantedHere ? 'rgba(127,29,29,0.85)' : 'rgba(15,23,42,0.75)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.arc(sc.x, sc.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = `900 ${13 * dpr}px system-ui, sans-serif`;
+      ctx.fillStyle = col;
+      ctx.fillText(site.id, sc.x, sc.y + 4.5 * dpr);
+      ctx.font = `700 ${10 * dpr}px monospace`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${dist}m`, sc.x, sc.y + r + 12 * dpr);
+    }
+
+    if (bm.bombPos && (bm.bombState === 'dropped' || bm.bombState === 'planted')) {
+      const sc = projectToScreen(vec3(bm.bombPos.x, bm.bombPos.y + 1.6, bm.bombPos.z), this.lastViewProj, w, h);
+      if (sc && sc.inView) {
+        const dist = Math.round(v3Dist(this.camPos, bm.bombPos));
+        const isPlanted = bm.bombState === 'planted';
+        const label = isPlanted ? `C4 ${bm.bombTimer.toFixed(1)}s` : 'C4 掉落';
+        ctx.font = `800 ${11 * dpr}px monospace`;
+        const tw = 74 * dpr, th = 20 * dpr;
+        ctx.fillStyle = isPlanted ? 'rgba(185,28,28,0.9)' : 'rgba(180,83,9,0.88)';
+        ctx.fillRect(sc.x - tw * 0.5, sc.y - th * 0.5, tw, th);
+        ctx.strokeStyle = isPlanted ? '#fca5a5' : '#fde68a';
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.strokeRect(sc.x - tw * 0.5, sc.y - th * 0.5, tw, th);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, sc.x, sc.y + 4 * dpr);
+        ctx.font = `700 ${9.5 * dpr}px monospace`;
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`${dist}m`, sc.x, sc.y + th * 0.5 + 11 * dpr);
+      }
+    }
+    ctx.restore();
   }
 
   _drawSniperScope(ctx, w, h, dpr) {
@@ -2140,29 +2986,44 @@ export class VoxelStrikeGame {
     };
 
     for (const t of (this.mode === 'drone' ? this.enemyDrones : this.bots)) {
-      if (t.alive) drawBracket(t, t.name, this.mode === 'drone' ? t.y : t.y + 1, false);
+      if (t.alive && this._areHostile(d, t)) drawBracket(t, t.name, this.mode === 'drone' ? t.y : t.y + 1, false);
     }
     for (const peer of this.net.peers.values()) {
-      if (peer.smooth && peer.smooth.alive) drawBracket(peer.smooth, `[P] ${peer.name}`, peer.smooth.isDrone ? peer.smooth.y : peer.smooth.y + 1, true);
+      if (peer.smooth && peer.smooth.alive && this._areHostile(d, peer.smooth)) {
+        drawBracket(peer.smooth, `[P] ${peer.name}`, peer.smooth.isDrone ? peer.smooth.y : peer.smooth.y + 1, true);
+      }
     }
     ctx.restore();
   }
 
   _drawEnemyBars(ctx, w, h, dpr) {
-    const drawTag = (ent, name, col) => {
+    const drawTag = (ent, name, col, isAlly = false) => {
       const targetPt = vec3(ent.x, ent.y + 1.55, ent.z);
       const to = v3Sub(targetPt, this.camPos), dist = v3Len(to);
-      if (dist > 58 || dist < 0.5 || this._raycastWorld(this.camPos, v3Scale(to, 1 / dist), dist) < dist - 0.8) return;
-      const sc = projectToScreen(vec3(ent.x, ent.y + 2.22, ent.z), this.lastViewProj, w, h);
+      if (dist < 0.8 || dist > (isAlly ? 75 : 58)) return;
+      if (!isAlly && this._raycastWorld(this.camPos, v3Scale(to, 1 / dist), dist) < dist - 0.8) return;
+      const sc = projectToScreen(vec3(ent.x, ent.y + 2.24, ent.z), this.lastViewProj, w, h);
       if (!sc || !sc.inView) return;
       const bw = 42 * dpr, bh = 5 * dpr;
       ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fillRect(sc.x - bw * 0.5, sc.y, bw, bh);
       ctx.fillStyle = col; ctx.fillRect(sc.x - bw * 0.5, sc.y, bw * clamp(ent.hp / Math.max(ent.maxHp, 1), 0, 1), bh);
-      ctx.font = `700 ${10 * dpr}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc';
+      ctx.font = `700 ${10 * dpr}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = isAlly ? '#7dd3fc' : '#f8fafc';
       ctx.fillText(name, sc.x, sc.y - 4 * dpr);
     };
-    for (const bot of this.bots) if (bot.alive) drawTag(bot, bot.name, '#ef4444');
-    for (const peer of this.net.peers.values()) if (peer.smooth && peer.smooth.alive) drawTag(peer.smooth, `[P] ${peer.name}`, '#34d399');
+
+    for (const bot of this.bots) {
+      if (!bot.alive) continue;
+      const ally = this.isTeamMode() && this.player && bot.team === this.player.team;
+      const c4Tag = (this.isBombMode() && this.bombMatch && this.bombMatch.carrierId === bot.id && ally) ? ' [C4]' : '';
+      drawTag(bot, ally ? `[友] ${bot.name}${c4Tag}` : bot.name, ally ? '#38bdf8' : '#ef4444', ally);
+    }
+    for (const peer of this.net.peers.values()) {
+      if (peer.smooth && peer.smooth.alive) {
+        const ally = this.isTeamMode() && this.player && peer.smooth.team === this.player.team;
+        drawTag(peer.smooth, ally ? `[友] ${peer.name}` : `[P] ${peer.name}`, ally ? '#38bdf8' : '#34d399', ally);
+      }
+    }
   }
 
   _drawCrosshair(ctx, cx, cy, dpr) {
@@ -2198,10 +3059,11 @@ export class VoxelStrikeGame {
     const toMX = (x) => ox + (x + this.map.halfSize) * scale, toMZ = (z) => oy + (z + this.map.halfSize) * scale;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr;
+    ctx.fillStyle = 'rgba(15,23,42,0.74)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr;
     ctx.fillRect(ox, oy, size, size); ctx.strokeRect(ox, oy, size, size);
     ctx.fillStyle = 'rgba(148,163,184,0.38)';
     for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < 90 && b.d < 90) ctx.fillRect(toMX(b.minX), toMZ(b.minZ), Math.max(2, b.w * scale), Math.max(2, b.d * scale));
+
     if (this.mode === 'drone') {
       for (const ring of this.map.boostRings) {
         if (ring.cooldown > 0) continue;
@@ -2209,35 +3071,161 @@ export class VoxelStrikeGame {
         ctx.beginPath(); ctx.arc(toMX(ring.x), toMZ(ring.z), 3.5 * dpr, 0, Math.PI * 2); ctx.stroke();
       }
     }
+
+    // Bomb Sites A & B + C4 on minimap
+    if (this.isBombMode() && this.map.bombSites) {
+      ctx.font = `900 ${10 * dpr}px monospace`;
+      ctx.textAlign = 'center';
+      for (const site of this.map.bombSites) {
+        const sx = toMX(site.x), sz = toMZ(site.z);
+        ctx.fillStyle = 'rgba(245,158,11,0.28)';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.fillRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.strokeRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(site.id, sx, sz + 3.5 * dpr);
+      }
+      const bm = this.bombMatch;
+      if (bm && bm.bombPos && (bm.bombState === 'dropped' || bm.bombState === 'planted')) {
+        const bx = toMX(bm.bombPos.x), bz = toMZ(bm.bombPos.z);
+        ctx.fillStyle = bm.bombState === 'planted' ? (Math.sin(this.time * 12) > 0 ? '#ef4444' : '#fbbf24') : '#fbbf24';
+        ctx.beginPath(); ctx.arc(bx, bz, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) {
       if (!e.alive) continue;
-      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(toMX(e.x), toMZ(e.z), 3.2 * dpr, 0, Math.PI * 2); ctx.fill();
+      const ally = this.isTeamMode() && this.player && e.team === this.player.team;
+      ctx.fillStyle = ally ? '#38bdf8' : '#ef4444';
+      ctx.beginPath(); ctx.arc(toMX(e.x), toMZ(e.z), (ally ? 3.4 : 3.1) * dpr, 0, Math.PI * 2); ctx.fill();
     }
     for (const peer of this.net.peers.values()) {
       if (!peer.smooth || !peer.smooth.alive) continue;
-      ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(toMX(peer.smooth.x), toMZ(peer.smooth.z), 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
+      const ally = this.isTeamMode() && this.player && peer.smooth.team === this.player.team;
+      ctx.fillStyle = ally ? '#38bdf8' : '#34d399';
+      ctx.beginPath(); ctx.arc(toMX(peer.smooth.x), toMZ(peer.smooth.z), 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
     }
-    const active = this.isPilotingDrone() ? this.drone : this.player;
+    const active = this.isPilotingDrone() ? this.drone : (this.player && this.player.alive ? this.player : this._getSpectateTarget());
     if (active && active.alive) {
       const px = toMX(active.x), pz = toMZ(active.z);
-      ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.beginPath(); ctx.moveTo(px, pz);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(px, pz);
       ctx.arc(px, pz, 22 * dpr, active.yaw - Math.PI * 0.5 - 0.52, active.yaw - Math.PI * 0.5 + 0.52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(px, pz, 4 * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, pz, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
 
+  _getFfaRank() {
+    let rank = 1;
+    for (const b of this.bots) {
+      if (b.kills > this.kills || (b.kills === this.kills && (b.score || 0) > this.score)) rank++;
+    }
+    for (const peer of this.net.peers.values()) {
+      if ((peer.kills || 0) > this.kills) rank++;
+    }
+    return rank;
+  }
+
   // ===== DOM HUD & OVERLAYS =====
   _updateDOMHUD() {
-    const mins = Math.floor(this.matchTime / 60), secs = Math.floor(this.matchTime % 60);
-    this.dom.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    this.dom.hudScore.textContent = `${this.score}`;
+    const isTeam = this.isTeamMode();
+    const isBomb = this.isBombMode();
+    const bm = this.bombMatch;
+
+    this.dom.hudTeamBar?.classList.toggle('hidden', !isTeam);
+    this.dom.hudTeamDivider?.classList.toggle('hidden', !isTeam);
+
+    if (this.mode === 'tdm') {
+      this.dom.hudBlueLabel.textContent = this.playerTeam === 'blue' ? '蓝队(你)' : '蓝队';
+      this.dom.hudRedLabel.textContent = this.playerTeam === 'red' ? '红队(你)' : '红队';
+      this.dom.hudBlueScore.textContent = `${this.teamScores.blue}`;
+      this.dom.hudRedScore.textContent = `${this.teamScores.red}`;
+      this.dom.hudTeamMeta.textContent = `目标 ${this.teamKillLimit}`;
+    } else if (isBomb && bm) {
+      const aliveB = this._getAliveByTeam('blue').length;
+      const aliveR = this._getAliveByTeam('red').length;
+      this.dom.hudBlueLabel.textContent = this.playerTeam === 'blue' ? `防守(你)·活${aliveB}` : `防守·活${aliveB}`;
+      this.dom.hudRedLabel.textContent = this.playerTeam === 'red' ? `进攻(你)·活${aliveR}` : `进攻·活${aliveR}`;
+      this.dom.hudBlueScore.textContent = `${bm.blueRounds}`;
+      this.dom.hudRedScore.textContent = `${bm.redRounds}`;
+      this.dom.hudTeamMeta.textContent = `R${bm.round} · 抢${bm.winRounds}`;
+    }
+
+    // Timer display
+    if (isBomb && bm) {
+      const tVal = bm.phase === 'planted' ? bm.bombTimer : bm.phaseTimer;
+      const mins = Math.floor(tVal / 60), secs = Math.floor(tVal % 60);
+      if (this.dom.hudTimerLabel) this.dom.hudTimerLabel.textContent = bm.phase === 'planted' ? 'C4 倒计时' : (bm.phase === 'freeze' ? '准备' : 'ROUND');
+      this.dom.hudTimer.textContent = bm.phase === 'planted'
+        ? `${tVal.toFixed(1)}s`
+        : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      this.dom.hudTimer.style.color = bm.phase === 'planted' ? '#f87171' : '#ffffff';
+    } else {
+      const mins = Math.floor(this.matchTime / 60), secs = Math.floor(this.matchTime % 60);
+      if (this.dom.hudTimerLabel) this.dom.hudTimerLabel.textContent = 'TIME';
+      this.dom.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      this.dom.hudTimer.style.color = '#ffffff';
+    }
+
+    if (this.mode === 'ffa') {
+      if (this.dom.hudScoreLabel) this.dom.hudScoreLabel.textContent = `排名 #${this._getFfaRank()}/${this.playerCount}`;
+      this.dom.hudScore.textContent = `${this.kills} / ${this.ffaKillLimit}`;
+    } else {
+      if (this.dom.hudScoreLabel) this.dom.hudScoreLabel.textContent = 'SCORE';
+      this.dom.hudScore.textContent = `${this.score}`;
+    }
     this.dom.hudKD.textContent = `${this.kills} / ${this.deaths}`;
 
     const isDrone = this.isPilotingDrone();
     this.dom.hudModeChip.textContent = isDrone
       ? `${this.droneCfg.frame.name} · ${this.perspective.toUpperCase()}`
-      : `经典对战 · ${this.perspective.toUpperCase()}`;
+      : `${this.getModeLabel()} · ${this.perspective.toUpperCase()}`;
+
+    // Bomb HUD bar, action progress bar & spectate banner
+    if (this.dom.bombHudBar) {
+      this.dom.bombHudBar.classList.toggle('hidden', !isBomb);
+      if (isBomb && bm) {
+        const planted = bm.bombState === 'planted';
+        this.dom.bombHudBar.classList.toggle('planted', planted);
+        if (bm.phase === 'freeze') {
+          this.dom.bombStatusText.textContent = `第 ${bm.round} 回合准备中 (${Math.ceil(bm.phaseTimer)}s) · 按 1-4 可切换武器`;
+        } else if (planted) {
+          this.dom.bombStatusText.textContent = `⚠ C4 已安放于 ${bm.plantedSite} 区！剩余 ${bm.bombTimer.toFixed(1)}s · 防守方接近长按 [E] 拆除`;
+        } else if (bm.bombState === 'dropped') {
+          this.dom.bombStatusText.textContent = 'C4 已掉落！进攻方可前往拾取';
+        } else if (bm.carrierId === 'player') {
+          const inSite = this.player && this.player.alive && (this.map.bombSites || []).find((s) => Math.hypot(this.player.x - s.x, this.player.z - s.z) <= s.radius);
+          this.dom.bombStatusText.textContent = inSite
+            ? `已进入 ${inSite.id} 爆破点！停稳并长按 [E] 安放 C4`
+            : '你正携带 C4 · 前往地图 A / B 点安放';
+        } else {
+          this.dom.bombStatusText.textContent = this.playerTeam === 'red'
+            ? '队友正携带 C4 · 掩护其进入 A / B 点安放'
+            : '防守 A / B 爆破点 · 阻止敌方安放 C4';
+        }
+      }
+    }
+
+    if (this.dom.bombActionWrap) {
+      const showAction = isBomb && bm && bm.actionType && bm.actionProgress > 0;
+      this.dom.bombActionWrap.classList.toggle('hidden', !showAction);
+      if (showAction) {
+        this.dom.bombActionLabel.textContent = bm.actionType === 'plant'
+          ? `正在安放 C4 [${bm.actionSite?.id || ''}区] ... ${Math.round(bm.actionProgress * 100)}%`
+          : `正在拆除 C4 ... ${Math.round(bm.actionProgress * 100)}%`;
+        this.dom.bombActionFill.style.width = `${Math.round(bm.actionProgress * 100)}%`;
+      }
+    }
+
+    if (this.dom.spectateBanner) {
+      const spectating = isBomb && this.player && !this.player.alive;
+      this.dom.spectateBanner.classList.toggle('hidden', !spectating);
+      if (spectating) {
+        const spec = this._getSpectateTarget();
+        this.dom.spectateTitle.textContent = spec ? `观战队友：${spec.name} (HP ${Math.ceil(spec.hp)})` : '本回合已阵亡 · 观战战场中';
+      }
+    }
 
     if (isDrone && this.drone) {
       const d = this.drone, cfg = this.droneCfg;
@@ -2255,8 +3243,15 @@ export class VoxelStrikeGame {
       const p = this.player, w = INFANTRY_WEAPONS[p.weaponId];
       this.dom.hpFill.style.width = `${clamp((p.hp / p.maxHp) * 100, 0, 100)}%`;
       this.dom.hpText.textContent = `${Math.ceil(p.hp)}`;
-      this.dom.subBarLabel.textContent = this.droneStreakReady ? '连杀奖励：按 Q 召唤改装无人机！' : `无人机连杀充能 (${this.streak % 3}/3)`;
-      this.dom.subBarFill.style.width = `${this.droneStreakReady ? 100 : ((this.streak % 3) / 3) * 100}%`;
+      if (isBomb && bm) {
+        this.dom.subBarLabel.textContent = bm.carrierId === 'player'
+          ? '携带 C4 · 到 A/B 点长按 E 安放'
+          : (this.playerTeam === 'blue' ? '防守任务 · 阻止爆破 / E 拆包' : '掩护 C4 携带者进攻包点');
+        this.dom.subBarFill.style.width = bm.carrierId === 'player' ? '100%' : '50%';
+      } else {
+        this.dom.subBarLabel.textContent = this.droneStreakReady ? '连杀奖励：按 Q 召唤改装无人机！' : `无人机连杀充能 (${this.streak % 3}/3)`;
+        this.dom.subBarFill.style.width = `${this.droneStreakReady ? 100 : ((this.streak % 3) / 3) * 100}%`;
+      }
       this.dom.speedVal.textContent = `${Math.round(Math.hypot(p.vx, p.vz) * 10)} SPD`;
       this.dom.weaponName.textContent = w.name;
       this.dom.ammoMain.textContent = p.reloading ? '换弹中' : `${p.ammo}`;
@@ -2277,7 +3272,7 @@ export class VoxelStrikeGame {
   _updateControlBadge() {
     if (!this.dom.controlBadge) return;
     this.dom.controlBadge.textContent = this.pointerLocked
-      ? '鼠标已锁定 (ESC 暂停 · V 切FPS/TPS)'
+      ? '鼠标已锁定 (ESC 暂停 · V 切FPS/TPS · TAB 战绩榜)'
       : '光标自由转向模式 (点击画面锁定鼠标 · 方向键/边缘可360°转向 · V切视角)';
     this.dom.controlBadge.classList.toggle('fallback', !this.pointerLocked);
   }
@@ -2287,9 +3282,42 @@ export class VoxelStrikeGame {
     this.dom.mapBtns.forEach((b) => b.classList.toggle('active', b.dataset.map === this.mapId));
     this.dom.perspBtns.forEach((b) => b.classList.toggle('active', b.dataset.persp === this.perspective));
     this.dom.weaponBtns.forEach((b) => b.classList.toggle('active', b.dataset.weapon === this.weaponId));
+
+    const isTeam = this.isTeamMode();
+    (this.dom.countBtns || []).forEach((b) => {
+      const c = parseInt(b.dataset.count, 10);
+      b.classList.toggle('active', c === this.playerCount);
+      b.textContent = isTeam ? `${c / 2}v${c / 2}` : `${c}人`;
+    });
+
+    if (this.dom.countHint) {
+      const half = Math.floor(this.playerCount / 2);
+      if (this.mode === 'tdm') this.dom.countHint.textContent = `(红蓝均分 ${half}v${half} · 共${this.playerCount}人)`;
+      else if (this.mode === 'bomb') this.dom.countHint.textContent = `(爆破对抗 ${half}v${half} · 共${this.playerCount}人)`;
+      else if (this.mode === 'ffa') this.dom.countHint.textContent = `(全员混战 · 共${this.playerCount}人)`;
+      else this.dom.countHint.textContent = `(空战对抗 · 含${this.playerCount - 1}架敌机)`;
+    }
+
+    if (this.dom.teamSelectWrap) {
+      this.dom.teamSelectWrap.classList.toggle('hidden', !isTeam);
+      (this.dom.teamBtns || []).forEach((b) => b.classList.toggle('active', b.dataset.team === this.playerTeam));
+      if (this.mode === 'bomb') {
+        if (this.dom.teamBlueTitle) this.dom.teamBlueTitle.textContent = '防守方 · 保卫者 (CT)';
+        if (this.dom.teamBlueDesc) this.dom.teamBlueDesc.textContent = '守卫 A/B 点 · 长按 E 拆除 C4';
+        if (this.dom.teamRedTitle) this.dom.teamRedTitle.textContent = '进攻方 · 潜伏者 (T)';
+        if (this.dom.teamRedDesc) this.dom.teamRedDesc.textContent = '携带 C4 · 进入包点长按 E 安放';
+      } else {
+        if (this.dom.teamBlueTitle) this.dom.teamBlueTitle.textContent = '蓝队 BLUE';
+        if (this.dom.teamBlueDesc) this.dom.teamBlueDesc.textContent = '突击阵营 · 北侧出生';
+        if (this.dom.teamRedTitle) this.dom.teamRedTitle.textContent = '红队 RED';
+        if (this.dom.teamRedDesc) this.dom.teamRedDesc.textContent = '突袭阵营 · 南侧出生';
+      }
+    }
+
     if (this.dom.loadoutSection) {
-      this.dom.loadoutSection.style.opacity = this.mode === 'classic' ? '1' : '0.45';
-      this.dom.loadoutSection.style.pointerEvents = this.mode === 'classic' ? 'auto' : 'none';
+      const showInfantry = this.isInfantryMode();
+      this.dom.loadoutSection.style.opacity = showInfantry ? '1' : '0.45';
+      this.dom.loadoutSection.style.pointerEvents = showInfantry ? 'auto' : 'none';
     }
   }
 
@@ -2304,6 +3332,82 @@ export class VoxelStrikeGame {
   }
 
   _renderScoreboard() {
+    if (this.dom.scoreboardTitle) {
+      this.dom.scoreboardTitle.textContent = `${this.getModeLabel()} · 实时战绩榜 (${this.playerCount}人局 · 按住 TAB 查看)`;
+    }
+
+    if (this.isTeamMode()) {
+      const bm = this.bombMatch;
+      const blueRows = [];
+      const redRows = [];
+      const pushRow = (r) => (r.team === 'blue' ? blueRows : redRows).push(r);
+
+      pushRow({
+        team: this.playerTeam,
+        name: `${this.net.playerName} (你)`,
+        kills: this.kills,
+        deaths: this.deaths,
+        score: this.score,
+        alive: this.player ? this.player.alive : true,
+        hasC4: !!(bm && bm.bombState === 'carried' && bm.carrierId === 'player'),
+        cls: 'sb-you',
+      });
+
+      for (const peer of this.net.peers.values()) {
+        const pt = peer.smooth?.team || peer.state?.team || 'red';
+        pushRow({
+          team: pt,
+          name: `[在线] ${peer.name}`,
+          kills: peer.kills || 0,
+          deaths: peer.deaths || 0,
+          score: peer.score || 0,
+          alive: peer.smooth ? peer.smooth.alive : true,
+          hasC4: false,
+          cls: 'sb-peer',
+        });
+      }
+
+      for (const b of this.bots) {
+        pushRow({
+          team: b.team,
+          name: b.name,
+          kills: b.kills,
+          deaths: b.deaths,
+          score: b.score || 0,
+          alive: b.alive,
+          hasC4: !!(bm && bm.bombState === 'carried' && bm.carrierId === b.id),
+          cls: b.team === 'blue' ? 'sb-blue' : 'sb-red',
+        });
+      }
+
+      blueRows.sort((a, b) => b.kills - a.kills || b.score - a.score);
+      redRows.sort((a, b) => b.kills - a.kills || b.score - a.score);
+
+      const blueHeader = this.isBombMode()
+        ? `防守方 · 保卫者 (胜 ${bm ? bm.blueRounds : 0} 局)`
+        : `蓝队 BLUE (团队击杀 ${this.teamScores.blue})`;
+      const redHeader = this.isBombMode()
+        ? `进攻方 · 潜伏者 (胜 ${bm ? bm.redRounds : 0} 局)`
+        : `红队 RED (团队击杀 ${this.teamScores.red})`;
+
+      const renderTeam = (rows, tag) => rows.map((r) => `
+        <tr class="${r.cls} ${this.isBombMode() && !r.alive ? 'sb-dead' : ''}">
+          <td>${tag}${this.isBombMode() ? (r.alive ? ' · 存活' : ' · 阵亡') : ''}</td>
+          <td>${r.name}${r.hasC4 ? '<span class="c4-badge">C4</span>' : ''}</td>
+          <td>${r.kills}</td><td>${r.deaths}</td><td>${r.score}</td>
+        </tr>
+      `).join('');
+
+      this.dom.scoreboardBody.innerHTML = `
+        <tr class="sb-section sb-sec-blue"><td colspan="5">${blueHeader}</td></tr>
+        ${renderTeam(blueRows, '蓝')}
+        <tr class="sb-section sb-sec-red"><td colspan="5">${redHeader}</td></tr>
+        ${renderTeam(redRows, '红')}
+      `;
+      return;
+    }
+
+    // FFA & Drone ranked scoreboard
     const rows = [{ name: `${this.net.playerName} (你)`, score: this.score, kills: this.kills, deaths: this.deaths, cls: 'sb-you' }];
     for (const peer of this.net.peers.values()) {
       rows.push({ name: `[在线] ${peer.name}`, score: peer.score || 0, kills: peer.kills || 0, deaths: peer.deaths || 0, cls: 'sb-peer' });
@@ -2311,7 +3415,7 @@ export class VoxelStrikeGame {
     for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) {
       rows.push({ name: e.name, score: e.score || 0, kills: e.kills, deaths: e.deaths, cls: '' });
     }
-    rows.sort((a, b) => b.score - a.score);
+    rows.sort((a, b) => (this.mode === 'ffa' ? (b.kills - a.kills || b.score - a.score) : (b.score - a.score)));
     this.dom.scoreboardBody.innerHTML = rows.map((r, i) => `
       <tr class="${r.cls}"><td>#${i + 1}</td><td>${r.name}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.score}</td></tr>
     `).join('');
@@ -2328,7 +3432,34 @@ export class VoxelStrikeGame {
     this.dom.endKD.textContent = kd;
     this.dom.endAcc.textContent = `${acc}%`;
     this.dom.endStreak.textContent = `${this.bestStreak}`;
-    this.dom.endTitle.textContent = this.score >= SCORE_LIMIT ? 'VICTORY · 战术制霸!' : 'MATCH COMPLETE · 对局结束';
+
+    let title = 'MATCH COMPLETE · 对局结束';
+    let sub = '';
+
+    if (this.mode === 'tdm') {
+      const myScore = this.teamScores[this.playerTeam];
+      const oppScore = this.teamScores[this.playerTeam === 'blue' ? 'red' : 'blue'];
+      if (myScore > oppScore) title = 'VICTORY · 团队胜利!';
+      else if (myScore < oppScore) title = 'DEFEAT · 遗憾落败';
+      else title = 'DRAW · 势均力敌平局';
+      sub = `最终比分：蓝队 ${this.teamScores.blue} : ${this.teamScores.red} 红队 (${this.playerCount}人团队竞技)`;
+    } else if (this.mode === 'bomb' && this.bombMatch) {
+      const bm = this.bombMatch;
+      const myR = this.playerTeam === 'blue' ? bm.blueRounds : bm.redRounds;
+      const oppR = this.playerTeam === 'blue' ? bm.redRounds : bm.blueRounds;
+      title = myR >= oppR ? 'VICTORY · 爆破胜利!' : 'DEFEAT · 爆破落败';
+      sub = `最终回合比：防守方 ${bm.blueRounds} : ${bm.redRounds} 进攻方 (${this.playerCount}人爆破模式)`;
+    } else if (this.mode === 'ffa') {
+      const rank = this._getFfaRank();
+      title = rank === 1 ? 'CHAMPION · 个人竞技冠军!' : `RANK #${rank} · 个人竞技结束`;
+      sub = `最终排名：第 ${rank} 名 / 共 ${this.playerCount} 人 · 个人击杀 ${this.kills}`;
+    } else {
+      title = this.score >= SCORE_LIMIT ? 'VICTORY · 制空霸主!' : 'MATCH COMPLETE · 空战结束';
+      sub = `FPV 无人机空战 (${this.playerCount}机规模)`;
+    }
+
+    this.dom.endTitle.textContent = title;
+    if (this.dom.endSub) this.dom.endSub.textContent = sub;
     this._updateOverlayVisibility();
   }
 }

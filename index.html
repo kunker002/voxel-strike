@@ -15,13 +15,25 @@
     <!-- IN-GAME HUD -->
     <div id="hud-layer" class="hidden">
       <div class="hud-top">
+        <div id="hud-team-bar" class="hud-team-bar hidden">
+          <div class="team-pill team-blue">
+            <span id="hud-blue-label" class="team-lbl">蓝队</span>
+            <span id="hud-blue-score" class="team-val">0</span>
+          </div>
+          <div id="hud-team-meta" class="team-meta">VS</div>
+          <div class="team-pill team-red">
+            <span id="hud-red-score" class="team-val">0</span>
+            <span id="hud-red-label" class="team-lbl">红队</span>
+          </div>
+        </div>
+        <div id="hud-team-divider" class="hud-divider hidden"></div>
         <div class="hud-stat">
-          <span class="hud-stat-label">TIME</span>
+          <span id="hud-timer-label" class="hud-stat-label">TIME</span>
           <span id="hud-timer" class="hud-stat-val">03:00</span>
         </div>
         <div class="hud-divider"></div>
         <div class="hud-stat">
-          <span class="hud-stat-label">SCORE</span>
+          <span id="hud-score-label" class="hud-stat-label">SCORE</span>
           <span id="hud-score" class="hud-stat-val">0</span>
         </div>
         <div class="hud-divider"></div>
@@ -29,8 +41,21 @@
           <span class="hud-stat-label">K / D</span>
           <span id="hud-kd" class="hud-stat-val">0 / 0</span>
         </div>
-        <div id="hud-mode-chip" class="hud-mode-chip">经典对战 · FPS</div>
+        <div id="hud-mode-chip" class="hud-mode-chip">团队竞技 · FPS</div>
         <div id="hud-net-chip" class="hud-mode-chip hidden" style="background:rgba(16,185,129,0.22);color:#34d399;">在线 1人</div>
+      </div>
+
+      <!-- BOMB MODE STATUS / ACTION PROGRESS -->
+      <div id="bomb-hud-bar" class="bomb-hud-bar hidden">
+        <span id="bomb-status-text">C4 未安放 · 前往 A / B 点</span>
+      </div>
+      <div id="bomb-action-wrap" class="bomb-action-wrap hidden">
+        <div id="bomb-action-label" class="bomb-action-label">正在安放 C4 ...</div>
+        <div class="bar-track bomb-bar-track"><div id="bomb-action-fill" class="bomb-action-fill"></div></div>
+      </div>
+      <div id="spectate-banner" class="spectate-banner hidden">
+        <div id="spectate-title" class="spectate-title">观战模式</div>
+        <div class="spectate-sub">按 SPACE / 鼠标左键 切换队友视角 · 等待下回合重新部署</div>
       </div>
 
       <div id="control-badge" class="control-badge">点击画面锁定鼠标 · V 切换 FPS/TPS</div>
@@ -59,10 +84,10 @@
 
     <!-- SCOREBOARD (TAB) -->
     <div id="scoreboard-modal" class="scoreboard-modal hidden">
-      <div class="section-label">实时战绩榜 (按住 TAB 查看)</div>
+      <div id="scoreboard-title" class="section-label">实时战绩榜 (按住 TAB 查看)</div>
       <table class="sb-table">
         <thead>
-          <tr><th>排名</th><th>玩家 / 机体</th><th>击杀</th><th>阵亡</th><th>积分</th></tr>
+          <tr><th>排名 / 阵营</th><th>玩家 / 机体</th><th>击杀</th><th>阵亡</th><th>积分</th></tr>
         </thead>
         <tbody id="scoreboard-body"></tbody>
       </table>
@@ -72,8 +97,8 @@
     <div id="menu-overlay" class="overlay">
       <div class="panel">
         <div class="brand-header">
-          <h1 class="brand-title">VOXEL <span>STRIKE</span> // 像素突击 2.1</h1>
-          <div class="brand-sub">8 地图 · 无人机深度改装 · WebSocket / WebRTC 联机对战</div>
+          <h1 class="brand-title">VOXEL <span>STRIKE</span> // 像素突击 2.2</h1>
+          <div class="brand-sub">团队竞技 · 爆破模式 · 个人竞技 · FPV 无人机改装 · 自由选人数</div>
         </div>
 
         <div class="tab-bar">
@@ -87,18 +112,51 @@
         <div id="pane-play" class="lobby-grid">
           <div>
             <div class="section-label">1. 选择对战模式</div>
-            <div class="choice-row">
-              <button class="choice-btn active" data-mode="classic" id="mode-classic">
-                <div class="choice-title">经典竞技对战</div>
-                <div class="choice-desc">Krunker 滑铲跳、4大枪械、3连杀召唤改装无人机</div>
+            <div class="choice-row mode-grid">
+              <button class="choice-btn active" data-mode="tdm" id="mode-tdm">
+                <div class="choice-title">团队竞技 TDM</div>
+                <div class="choice-desc">红蓝阵营对抗 · 队友协同 · 率先达标获胜</div>
+              </button>
+              <button class="choice-btn" data-mode="bomb" id="mode-bomb">
+                <div class="choice-title">爆破模式 C4</div>
+                <div class="choice-desc">进攻安包 vs 防守拆包 · 7局4胜 · 死亡观战</div>
+              </button>
+              <button class="choice-btn" data-mode="ffa" id="mode-ffa">
+                <div class="choice-title">个人竞技 FFA</div>
+                <div class="choice-desc">全员混战 · 各自为战 · 争夺全场击杀王</div>
               </button>
               <button class="choice-btn" data-mode="drone" id="mode-drone">
                 <div class="choice-title">FPV 无人机空战</div>
-                <div class="choice-desc">驾驶你改装的穿越机空战，支持航电 HUD / 导弹 / 穿环</div>
+                <div class="choice-desc">驾驶改装穿越机空战 · 航电 / 导弹 / 穿环</div>
               </button>
             </div>
 
-            <div class="section-label">2. 战场地图 (8张 3D 战术图 · 点击实时切换 3D 预览)</div>
+            <div class="section-label">2. 战场人数 <span id="count-hint" class="label-hint">(红蓝均分 4v4)</span></div>
+            <div class="count-row" id="count-row">
+              <button class="count-btn" data-count="2">1v1</button>
+              <button class="count-btn" data-count="4">2v2</button>
+              <button class="count-btn" data-count="6">3v3</button>
+              <button class="count-btn active" data-count="8">4v4</button>
+              <button class="count-btn" data-count="10">5v5</button>
+              <button class="count-btn" data-count="12">6v6</button>
+              <button class="count-btn" data-count="16">8v8</button>
+            </div>
+
+            <div id="team-select-wrap">
+              <div class="section-label">阵营选择</div>
+              <div class="choice-row team-choice-row">
+                <button class="choice-btn team-opt active" data-team="blue" id="team-blue">
+                  <div class="choice-title" id="team-blue-title">蓝队 BLUE</div>
+                  <div class="choice-desc" id="team-blue-desc">突击阵营 · 北侧出生</div>
+                </button>
+                <button class="choice-btn team-opt" data-team="red" id="team-red">
+                  <div class="choice-title" id="team-red-title">红队 RED</div>
+                  <div class="choice-desc" id="team-red-desc">突袭阵营 · 南侧出生</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="section-label">3. 战场地图 (8张 3D 战术图 · 点击切换预览)</div>
             <div class="choice-row map-grid">
               <button class="choice-btn active" data-map="sandstorm" id="map-sandstorm">
                 <div class="choice-title"><span class="paint-swatch" style="background:#d9b98b"></span>沙尘前哨</div>
@@ -133,23 +191,23 @@
                 <div class="choice-desc">航母甲板 · 舰岛与战机掩体</div>
               </button>
             </div>
-
-            <div class="section-label">3. 初始视角 (局内按 V 随时切换)</div>
-            <div class="choice-row">
-              <button class="choice-btn active" data-persp="fps" id="persp-fps">
-                <div class="choice-title">FPS 第一人称</div>
-                <div class="choice-desc">3D 持枪 / 无人机机鼻 FPV 航电</div>
-              </button>
-              <button class="choice-btn" data-persp="tps" id="persp-tps">
-                <div class="choice-title">TPS 第三人称</div>
-                <div class="choice-desc">越肩战术 / 无人机追尾动态倾转</div>
-              </button>
-            </div>
           </div>
 
           <div>
+            <div class="section-label">4. 初始视角 (局内按 V 随时切换)</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-persp="fps" id="persp-fps">
+                <div class="choice-title">FPS 第一人称</div>
+                <div class="choice-desc">3D 持枪 / 无人机 FPV 航电</div>
+              </button>
+              <button class="choice-btn" data-persp="tps" id="persp-tps">
+                <div class="choice-title">TPS 第三人称</div>
+                <div class="choice-desc">越肩战术 / 无人机追尾</div>
+              </button>
+            </div>
+
             <div id="loadout-section">
-              <div class="section-label">4. 经典模式武器职业 (局内按 1-4 切换)</div>
+              <div class="section-label">5. 步兵武器职业 (局内按 1-4 切换)</div>
               <div class="choice-row">
                 <button class="choice-btn active" data-weapon="ar" id="wpn-ar">
                   <div class="choice-title">1 突击步枪</div>
@@ -175,12 +233,12 @@
               <div class="ctrl-list">
                 <div><b>WASD</b> 移动 / 飞行</div>
                 <div><b>鼠标左键</b> 开火 / 机炮</div>
-                <div><b>SPACE</b> 跳跃 / 攀升</div>
+                <div><b>SPACE</b> 跳跃 / 攀升 / 切观战</div>
                 <div><b>鼠标右键</b> 开镜 / 副武器</div>
                 <div><b>SHIFT/C</b> 滑铲 / 加速下降</div>
                 <div><b>V</b> 切换 FPS / TPS</div>
-                <div><b>Q / F</b> 召唤机 / 飞控</div>
-                <div><b>E / R</b> 战术核心 / 换弹</div>
+                <div><b>Q / R</b> 无人机 / 换弹</div>
+                <div><b>E (长按)</b> 安包拆包 / 战术核</div>
               </div>
             </div>
 
@@ -307,9 +365,9 @@
         <p class="brand-sub" style="margin-bottom:18px;">按 ESC 或点击下方按钮返回战场</p>
         <button id="btn-resume" class="primary-btn">继续战斗</button>
         <button id="btn-toggle-persp" class="secondary-btn">切换第一人称 / 第三人称 (V)</button>
-        <button id="btn-switch-mode-pause" class="secondary-btn">快速切换：经典对战 ⇄ FPV 无人机模式</button>
+        <button id="btn-switch-mode-pause" class="secondary-btn">切换对战模式 (团队 / 爆破 / 个人 / 无人机)</button>
         <button id="btn-restart" class="secondary-btn">重新开始本局</button>
-        <button id="btn-to-menu" class="secondary-btn">返回主大厅 / 改装库</button>
+        <button id="btn-to-menu" class="secondary-btn">返回主大厅 / 选人数 / 改装库</button>
       </div>
     </div>
 
@@ -317,6 +375,7 @@
     <div id="gameover-overlay" class="overlay hidden">
       <div class="panel panel-sm">
         <h2 id="end-title" class="brand-title" style="font-size:22px;margin-bottom:6px;">对局结束</h2>
+        <div id="end-sub" class="end-sub"></div>
         <div class="end-stats">
           <div class="end-card"><div class="end-card-label">总积分</div><div id="end-score" class="end-card-val">0</div></div>
           <div class="end-card"><div class="end-card-label">总击杀</div><div id="end-kills" class="end-card-val">0</div></div>
@@ -325,7 +384,7 @@
         </div>
         <div class="brand-sub" style="margin-bottom:16px;">最高连杀：<span id="end-streak" style="color:#fbbf24;font-weight:800;">0</span></div>
         <button id="btn-play-again" class="primary-btn">再来一局</button>
-        <button id="btn-end-menu" class="secondary-btn">返回大厅更换模式 / 改装</button>
+        <button id="btn-end-menu" class="secondary-btn">返回大厅更换模式 / 人数 / 改装</button>
       </div>
     </div>
   </div>
@@ -336,19 +395,33 @@
     const $ = (id) => document.getElementById(id);
     const dom = {
       glCanvas: $('gl-canvas'), hudCanvas: $('hud-canvas'), hudLayer: $('hud-layer'),
-      hudTimer: $('hud-timer'), hudScore: $('hud-score'), hudKD: $('hud-kd'),
+      hudTeamBar: $('hud-team-bar'), hudTeamDivider: $('hud-team-divider'),
+      hudBlueLabel: $('hud-blue-label'), hudBlueScore: $('hud-blue-score'),
+      hudRedLabel: $('hud-red-label'), hudRedScore: $('hud-red-score'),
+      hudTeamMeta: $('hud-team-meta'),
+      hudTimerLabel: $('hud-timer-label'), hudTimer: $('hud-timer'),
+      hudScoreLabel: $('hud-score-label'), hudScore: $('hud-score'), hudKD: $('hud-kd'),
       hudModeChip: $('hud-mode-chip'), hudNetChip: $('hud-net-chip'),
+      bombHudBar: $('bomb-hud-bar'), bombStatusText: $('bomb-status-text'),
+      bombActionWrap: $('bomb-action-wrap'), bombActionLabel: $('bomb-action-label'), bombActionFill: $('bomb-action-fill'),
+      spectateBanner: $('spectate-banner'), spectateTitle: $('spectate-title'),
       controlBadge: $('control-badge'), killFeed: $('kill-feed'),
       hpText: $('hp-text'), hpFill: $('hp-fill'), speedVal: $('speed-val'),
       subBarWrap: $('sub-bar-wrap'), subBarLabel: $('sub-bar-label'), subBarFill: $('sub-bar-fill'),
       weaponName: $('weapon-name'), ammoMain: $('ammo-main'), ammoSub: $('ammo-sub'),
-      scoreboardModal: $('scoreboard-modal'), scoreboardBody: $('scoreboard-body'),
+      scoreboardModal: $('scoreboard-modal'), scoreboardTitle: $('scoreboard-title'), scoreboardBody: $('scoreboard-body'),
       menuOverlay: $('menu-overlay'), pauseOverlay: $('pause-overlay'), gameoverOverlay: $('gameover-overlay'),
       loadoutSection: $('loadout-section'),
       tabBtns: [...document.querySelectorAll('[data-tab]')],
       panePlay: $('pane-play'), paneGarage: $('pane-garage'), paneMultiplayer: $('pane-multiplayer'),
       lobbyNetPill: $('lobby-net-pill'),
       modeBtns: [...document.querySelectorAll('[data-mode]')],
+      countBtns: [...document.querySelectorAll('[data-count]')],
+      countHint: $('count-hint'),
+      teamSelectWrap: $('team-select-wrap'),
+      teamBtns: [...document.querySelectorAll('[data-team]')],
+      teamBlueTitle: $('team-blue-title'), teamBlueDesc: $('team-blue-desc'),
+      teamRedTitle: $('team-red-title'), teamRedDesc: $('team-red-desc'),
       mapBtns: [...document.querySelectorAll('[data-map]')],
       perspBtns: [...document.querySelectorAll('[data-persp]')],
       weaponBtns: [...document.querySelectorAll('[data-weapon]')],
@@ -367,7 +440,7 @@
       btnStart: $('btn-start'), btnResume: $('btn-resume'), btnRestart: $('btn-restart'), btnToMenu: $('btn-to-menu'),
       btnPlayAgain: $('btn-play-again'), btnEndMenu: $('btn-end-menu'),
       btnTogglePersp: $('btn-toggle-persp'), btnSwitchModePause: $('btn-switch-mode-pause'),
-      endTitle: $('end-title'), endScore: $('end-score'), endKills: $('end-kills'),
+      endTitle: $('end-title'), endSub: $('end-sub'), endScore: $('end-score'), endKills: $('end-kills'),
       endKD: $('end-kd'), endAcc: $('end-acc'), endStreak: $('end-streak'),
     };
 

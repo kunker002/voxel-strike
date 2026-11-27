@@ -128,6 +128,24 @@ export function buildMap(mapId) {
       skyTop: [0.22, 0.48, 0.82], skyHorizon: [0.72, 0.85, 0.96], fogColor: [0.68, 0.80, 0.92], fogNear: 55, fogFar: 185, sunDir: [0.52, 0.78, 0.34],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
+      teamSpawns: {
+        blue: [
+          { x: -34, y: 0.2, z: -44, yaw: 3.14 }, { x: -22, y: 0.2, z: -44, yaw: 3.14 },
+          { x: -10, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 10, y: 0.2, z: -44, yaw: 3.14 }, { x: 22, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 34, y: 0.2, z: -44, yaw: 3.14 }, { x: -43, y: 0.2, z: -36, yaw: 2.5 },
+        ],
+        red: [
+          { x: -34, y: 0.2, z: 44, yaw: 0 }, { x: -22, y: 0.2, z: 44, yaw: 0 },
+          { x: -10, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
+          { x: 10, y: 0.2, z: 44, yaw: 0 }, { x: 22, y: 0.2, z: 44, yaw: 0 },
+          { x: 34, y: 0.2, z: 44, yaw: 0 }, { x: 43, y: 0.2, z: 36, yaw: -0.6 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -42, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 42, y: 0, z: 0, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 16, z: 38, yaw: -0.78 }, { x: 38, y: 14, z: -38, yaw: -2.35 }, { x: -38, y: 16, z: 38, yaw: 0.78 }, { x: 0, y: 20, z: -40, yaw: 3.14 }, { x: 0, y: 20, z: 40, yaw: 0 }],
     };
   }
@@ -184,6 +202,24 @@ export function buildMap(mapId) {
       skyTop: [0.18, 0.42, 0.68], skyHorizon: [0.76, 0.84, 0.90], fogColor: [0.72, 0.80, 0.86], fogNear: 50, fogFar: 175, sunDir: [0.46, 0.80, -0.38],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -40, y: 0.2, z: -38, yaw: 2.35 }, { x: 40, y: 0.2, z: -38, yaw: -2.35 }, { x: -40, y: 0.2, z: 38, yaw: 0.78 }, { x: 40, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -40, yaw: 3.14 }, { x: 0, y: 0.2, z: 40, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
+      teamSpawns: {
+        blue: [
+          { x: -36, y: 0.2, z: -43, yaw: 3.14 }, { x: -24, y: 0.2, z: -43, yaw: 3.14 },
+          { x: -12, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
+          { x: 12, y: 0.2, z: -43, yaw: 3.14 }, { x: 24, y: 0.2, z: -43, yaw: 3.14 },
+          { x: 36, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
+        ],
+        red: [
+          { x: -36, y: 0.2, z: 43, yaw: 0 }, { x: -24, y: 0.2, z: 43, yaw: 0 },
+          { x: -12, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
+          { x: 12, y: 0.2, z: 43, yaw: 0 }, { x: 24, y: 0.2, z: 43, yaw: 0 },
+          { x: 36, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -43, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 43, y: 0, z: 0, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -36, yaw: 2.35 }, { x: 38, y: 14, z: 36, yaw: -0.78 }, { x: 38, y: 15, z: -36, yaw: -2.35 }, { x: -38, y: 15, z: 36, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
     };
   }
@@ -232,6 +268,24 @@ export function buildMap(mapId) {
       skyTop: [0.32, 0.36, 0.62], skyHorizon: [0.96, 0.66, 0.44], fogColor: [0.92, 0.66, 0.46], fogNear: 48, fogFar: 175, sunDir: [0.72, 0.46, 0.52],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -14, y: 0.2, z: -36, yaw: 2.8 }, { x: 14, y: 0.2, z: 36, yaw: -0.3 }, { x: -30, y: 7.4, z: 0, yaw: 1.57 }, { x: 30, y: 7.4, z: 0, yaw: -1.57 }, { x: -14, y: 0.2, z: 36, yaw: 0.3 }, { x: 14, y: 0.2, z: -36, yaw: -2.8 }],
+      teamSpawns: {
+        blue: [
+          { x: -30, y: 0.2, z: -43, yaw: 3.14 }, { x: -18, y: 0.2, z: -43, yaw: 3.14 },
+          { x: -8, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
+          { x: 8, y: 0.2, z: -43, yaw: 3.14 }, { x: 18, y: 0.2, z: -43, yaw: 3.14 },
+          { x: 30, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
+        ],
+        red: [
+          { x: -30, y: 0.2, z: 43, yaw: 0 }, { x: -18, y: 0.2, z: 43, yaw: 0 },
+          { x: -8, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
+          { x: 8, y: 0.2, z: 43, yaw: 0 }, { x: 18, y: 0.2, z: 43, yaw: 0 },
+          { x: 30, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -12, y: 0, z: -20, radius: 5.5 },
+        { id: 'B', x: 12, y: 0, z: 20, radius: 5.5 },
+      ],
       droneSpawns: [{ x: 0, y: 14, z: -40, yaw: 3.14 }, { x: 0, y: 14, z: 40, yaw: 0 }, { x: -34, y: 16, z: -34, yaw: 2.35 }, { x: 34, y: 16, z: 34, yaw: -0.78 }, { x: 34, y: 16, z: -34, yaw: -2.35 }, { x: -34, y: 16, z: 34, yaw: 0.78 }],
     };
   }
@@ -303,6 +357,24 @@ export function buildMap(mapId) {
       skyTop: [0.34, 0.62, 0.90], skyHorizon: [0.88, 0.94, 0.99], fogColor: [0.86, 0.93, 0.98], fogNear: 48, fogFar: 170, sunDir: [0.48, 0.72, 0.50],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -42, y: 0.2, z: -40, yaw: 2.35 }, { x: 42, y: 0.2, z: -40, yaw: -2.35 }, { x: -42, y: 0.2, z: 40, yaw: 0.78 }, { x: 42, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: 44, yaw: 0 }, { x: -42, y: 0.2, z: -12, yaw: 1.57 }, { x: 42, y: 0.2, z: 12, yaw: -1.57 }],
+      teamSpawns: {
+        blue: [
+          { x: -38, y: 0.2, z: -44, yaw: 3.14 }, { x: -26, y: 0.2, z: -44, yaw: 3.14 },
+          { x: -14, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 14, y: 0.2, z: -44, yaw: 3.14 }, { x: 26, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 38, y: 0.2, z: -44, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
+        ],
+        red: [
+          { x: -38, y: 0.2, z: 44, yaw: 0 }, { x: -26, y: 0.2, z: 44, yaw: 0 },
+          { x: -14, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
+          { x: 14, y: 0.2, z: 44, yaw: 0 }, { x: 26, y: 0.2, z: 44, yaw: 0 },
+          { x: 38, y: 0.2, z: 44, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -26, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 26, y: 0, z: 0, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
     };
   }
@@ -375,6 +447,24 @@ export function buildMap(mapId) {
       skyTop: [0.05, 0.11, 0.20], skyHorizon: [0.12, 0.24, 0.36], fogColor: [0.10, 0.20, 0.30], fogNear: 44, fogFar: 165, sunDir: [0.35, 0.85, 0.40],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -42, y: 0.2, z: -42, yaw: 2.35 }, { x: 42, y: 0.2, z: -42, yaw: -2.35 }, { x: -42, y: 0.2, z: 42, yaw: 0.78 }, { x: 42, y: 0.2, z: 42, yaw: -0.78 }, { x: -40, y: 0.2, z: 0, yaw: 1.57 }, { x: 40, y: 0.2, z: 0, yaw: -1.57 }, { x: 0, y: 7.0, z: -32, yaw: 3.14 }, { x: 0, y: 7.0, z: 32, yaw: 0 }],
+      teamSpawns: {
+        blue: [
+          { x: -40, y: 0.2, z: -44, yaw: 3.14 }, { x: -30, y: 0.2, z: -44, yaw: 3.14 },
+          { x: -20, y: 0.2, z: -44, yaw: 3.14 }, { x: -10, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 10, y: 0.2, z: -44, yaw: 3.14 }, { x: 20, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 30, y: 0.2, z: -44, yaw: 3.14 }, { x: 40, y: 0.2, z: -44, yaw: 3.14 },
+        ],
+        red: [
+          { x: -40, y: 0.2, z: 44, yaw: 0 }, { x: -30, y: 0.2, z: 44, yaw: 0 },
+          { x: -20, y: 0.2, z: 44, yaw: 0 }, { x: -10, y: 0.2, z: 44, yaw: 0 },
+          { x: 10, y: 0.2, z: 44, yaw: 0 }, { x: 20, y: 0.2, z: 44, yaw: 0 },
+          { x: 30, y: 0.2, z: 44, yaw: 0 }, { x: 40, y: 0.2, z: 44, yaw: 0 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -24, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 24, y: 0, z: 0, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
     };
   }
@@ -443,6 +533,24 @@ export function buildMap(mapId) {
       skyTop: [0.22, 0.56, 0.62], skyHorizon: [0.76, 0.88, 0.78], fogColor: [0.70, 0.84, 0.74], fogNear: 46, fogFar: 170, sunDir: [0.55, 0.78, 0.30],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
+      teamSpawns: {
+        blue: [
+          { x: -36, y: 0.2, z: -44, yaw: 3.14 }, { x: -24, y: 0.2, z: -44, yaw: 3.14 },
+          { x: -14, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 14, y: 0.2, z: -44, yaw: 3.14 }, { x: 24, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 36, y: 0.2, z: -44, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
+        ],
+        red: [
+          { x: -36, y: 0.2, z: 44, yaw: 0 }, { x: -24, y: 0.2, z: 44, yaw: 0 },
+          { x: -14, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
+          { x: 14, y: 0.2, z: 44, yaw: 0 }, { x: 24, y: 0.2, z: 44, yaw: 0 },
+          { x: 36, y: 0.2, z: 44, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -41, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 41, y: 0, z: 0, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
     };
   }
@@ -520,6 +628,24 @@ export function buildMap(mapId) {
       skyTop: [0.16, 0.46, 0.84], skyHorizon: [0.68, 0.86, 0.96], fogColor: [0.64, 0.82, 0.94], fogNear: 58, fogFar: 195, sunDir: [0.50, 0.82, -0.28],
       boxes, jumpPads, boostRings,
       infantrySpawns: [{ x: -40, y: 0.2, z: -42, yaw: 2.35 }, { x: 16, y: 0.2, z: -42, yaw: -2.6 }, { x: -40, y: 0.2, z: 42, yaw: 0.78 }, { x: 16, y: 0.2, z: 42, yaw: -0.5 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 30, y: 7.2, z: 12, yaw: -1.57 }, { x: -8, y: 0.2, z: -42, yaw: 3.14 }, { x: -8, y: 0.2, z: 42, yaw: 0 }],
+      teamSpawns: {
+        blue: [
+          { x: -40, y: 0.2, z: -44, yaw: 3.14 }, { x: -28, y: 0.2, z: -44, yaw: 3.14 },
+          { x: -16, y: 0.2, z: -44, yaw: 3.14 }, { x: -6, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 6, y: 0.2, z: -44, yaw: 3.14 }, { x: 18, y: 0.2, z: -44, yaw: 3.14 },
+          { x: 30, y: 0.2, z: -44, yaw: 3.14 }, { x: 40, y: 0.2, z: -44, yaw: 3.14 },
+        ],
+        red: [
+          { x: -40, y: 0.2, z: 44, yaw: 0 }, { x: -28, y: 0.2, z: 44, yaw: 0 },
+          { x: -16, y: 0.2, z: 44, yaw: 0 }, { x: -6, y: 0.2, z: 44, yaw: 0 },
+          { x: 6, y: 0.2, z: 44, yaw: 0 }, { x: 18, y: 0.2, z: 44, yaw: 0 },
+          { x: 30, y: 0.2, z: 44, yaw: 0 }, { x: 40, y: 0.2, z: 44, yaw: 0 },
+        ],
+      },
+      bombSites: [
+        { id: 'A', x: -23, y: 0, z: 0, radius: 5.5 },
+        { id: 'B', x: 17, y: 0, z: 5, radius: 5.5 },
+      ],
       droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 20, y: 15, z: 38, yaw: -0.6 }, { x: 20, y: 15, z: -38, yaw: -2.4 }, { x: -38, y: 14, z: 38, yaw: 0.78 }, { x: -8, y: 18, z: -42, yaw: 3.14 }, { x: -8, y: 18, z: 42, yaw: 0 }],
     };
   }
@@ -582,6 +708,24 @@ export function buildMap(mapId) {
     skyTop: [0.28, 0.58, 0.90], skyHorizon: [0.94, 0.87, 0.74], fogColor: [0.90, 0.84, 0.73], fogNear: 52, fogFar: 175, sunDir: [0.58, 0.76, 0.28],
     boxes, jumpPads, boostRings,
     infantrySpawns: [{ x: -38, y: 0.2, z: -38, yaw: 2.35 }, { x: 38, y: 0.2, z: -38, yaw: -2.35 }, { x: -38, y: 0.2, z: 38, yaw: 0.78 }, { x: 38, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
+    teamSpawns: {
+      blue: [
+        { x: -34, y: 0.2, z: -43, yaw: 3.14 }, { x: -22, y: 0.2, z: -43, yaw: 3.14 },
+        { x: -10, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
+        { x: 10, y: 0.2, z: -43, yaw: 3.14 }, { x: 22, y: 0.2, z: -43, yaw: 3.14 },
+        { x: 34, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -38, yaw: 2.4 },
+      ],
+      red: [
+        { x: -34, y: 0.2, z: 43, yaw: 0 }, { x: -22, y: 0.2, z: 43, yaw: 0 },
+        { x: -10, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
+        { x: 10, y: 0.2, z: 43, yaw: 0 }, { x: 22, y: 0.2, z: 43, yaw: 0 },
+        { x: 34, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 38, yaw: -0.7 },
+      ],
+    },
+    bombSites: [
+      { id: 'A', x: -42, y: 0, z: -4, radius: 5.5 },
+      { id: 'B', x: 42, y: 0, z: 4, radius: 5.5 },
+    ],
     droneSpawns: [{ x: -36, y: 11, z: -36, yaw: 2.35 }, { x: 36, y: 11, z: 36, yaw: -0.78 }, { x: 36, y: 11, z: -36, yaw: -2.35 }, { x: -36, y: 11, z: 36, yaw: 0.78 }, { x: 0, y: 14, z: -38, yaw: 3.14 }, { x: 0, y: 14, z: 38, yaw: 0 }],
   };
 }

@@ -91,7 +91,7 @@ function handleMessage(client, raw) {
     broadcast(client.roomId, { type: 'state', id: client.id, name: client.name, state: msg.state }, client.id);
   } else if (msg.type === 'ping') {
     sendJson(client, { type: 'pong', t: msg.t });
-  } else if (msg.type === 'shoot' || msg.type === 'hit' || msg.type === 'kill' || msg.type === 'emp' || msg.type === 'missile' || msg.type === 'chat') {
+  } else if (msg.type === 'shoot' || msg.type === 'hit' || msg.type === 'kill' || msg.type === 'emp' || msg.type === 'missile' || msg.type === 'bomb_event' || msg.type === 'chat') {
     msg.from = client.id;
     msg.fromName = client.name;
     if (msg.targetId) {

@@ -259,7 +259,7 @@ export class NetworkManager {
         if (!peer.smooth) peer.smooth = { ...msg.state };
         peer.lastSeen = now;
       }
-    } else if (msg.type === 'shoot' || msg.type === 'hit' || msg.type === 'kill' || msg.type === 'emp' || msg.type === 'missile') {
+    } else if (msg.type === 'shoot' || msg.type === 'hit' || msg.type === 'kill' || msg.type === 'emp' || msg.type === 'missile' || msg.type === 'bomb_event') {
       if (this.cb.onEvent) this.cb.onEvent(msg);
     }
   }

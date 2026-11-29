@@ -102,6 +102,8 @@ export class VoxelStrikeGame {
     this.tracers = [];
     this.particles = [];
     this.empWaves = [];
+    this.impactBursts = [];
+    this.bulletMarks = [];
     this.floatingTexts = [];
     this.damageIndicators = [];
     this.killFeed = [];
@@ -113,10 +115,13 @@ export class VoxelStrikeGame {
     this.camRoll = 0;
     this.currentFov = 76;
     this.tpsCamDist = 4;
-    this.hitmarker = { timer: 0, headshot: false, kill: false };
+    this.hitmarker = { timer: 0, maxTimer: 0.24, headshot: false, kill: false };
     this.screenShake = 0;
     this.damageFlash = 0;
     this.empFlash = 0;
+    this.killFlash = 0;
+    this.critFlash = 0;
+    this.fovPunch = 0;
     this.crosshairSpread = 0;
 
     this.lockTarget = null;
@@ -208,12 +213,17 @@ export class VoxelStrikeGame {
     this.missiles = [];
     this.particles = [];
     this.empWaves = [];
+    this.impactBursts = [];
+    this.bulletMarks = [];
     this.floatingTexts = [];
     this.damageIndicators = [];
     this.killFeed = [];
     this.banner.timer = 0;
     this.damageFlash = 0;
     this.empFlash = 0;
+    this.killFlash = 0;
+    this.critFlash = 0;
+    this.fovPunch = 0;
     this.screenShake = 0;
 
     this.bots = [];
@@ -375,7 +385,9 @@ export class VoxelStrikeGame {
       slideTimer: 0, slideCooldown: 0, eyeHeight: 1.65, walkCycle: 0,
       weaponId: this.weaponId, ammo: w.magSize,
       reloading: false, reloadTimer: 0, fireCooldown: 0,
-      recoilKick: 0, muzzleFlash: 0, adsAmount: 0, invuln: this.isBombMode() ? 0.5 : 1.2,
+      recoilKick: 0, recoilOffset: 0, muzzleFlash: 0, adsAmount: 0,
+      boltTimer: 0, boltDuration: 0, boltSoundPlayed: false, scopeKick: 0, wasScoped: false,
+      invuln: this.isBombMode() ? 0.5 : 1.2,
     };
   }
 
@@ -465,6 +477,8 @@ export class VoxelStrikeGame {
     this.tracers = [];
     this.missiles = [];
     this.empWaves = [];
+    this.impactBursts = [];
+    this.bulletMarks = [];
 
     // Respawn player & all bots cleanly at their team spawns
     this._spawnPlayer(0);
@@ -968,7 +982,8 @@ export class VoxelStrikeGame {
         this.lastMouseY = e.clientY;
       }
       if (Math.abs(dx) > 150 || Math.abs(dy) > 150) return;
-      const adsSlow = !this.isPilotingDrone() && this.player ? lerp(1, 0.42, this.player.adsAmount) : 1;
+      const wAdsSens = (!this.isPilotingDrone() && this.player) ? (INFANTRY_WEAPONS[this.player.weaponId]?.adsSens || 0.42) : 1;
+      const adsSlow = !this.isPilotingDrone() && this.player ? lerp(1, wAdsSens, this.player.adsAmount) : 1;
       const sens = this.sensitivity * adsSlow;
       this._applyLookDelta(dx * sens, -dy * sens);
     });
@@ -1178,6 +1193,12 @@ export class VoxelStrikeGame {
     this.player.ammo = w.magSize;
     this.player.reloading = false;
     this.player.reloadTimer = 0;
+    this.player.boltTimer = 0;
+    this.player.boltDuration = 0;
+    this.player.boltSoundPlayed = false;
+    this.player.recoilOffset = 0;
+    this.player.scopeKick = 0;
+    this.player.wasScoped = false;
     this.player.maxHp = w.maxHp;
     this.player.hp = Math.min(this.player.hp, w.maxHp);
     this.audio.playReload();
@@ -1312,6 +1333,9 @@ export class VoxelStrikeGame {
     this.screenShake = Math.max(0, this.screenShake - dt * 6);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.6);
     this.empFlash = Math.max(0, this.empFlash - dt * 1.8);
+    this.killFlash = Math.max(0, this.killFlash - dt * 3.4);
+    this.critFlash = Math.max(0, this.critFlash - dt * 4.2);
+    this.fovPunch = damp(this.fovPunch, 0, 14, dt);
     this.banner.timer = Math.max(0, this.banner.timer - dt);
     this.crosshairSpread = damp(this.crosshairSpread, 0, 12, dt);
 
@@ -1357,7 +1381,19 @@ export class VoxelStrikeGame {
     p.fireCooldown = Math.max(0, p.fireCooldown - dt);
     p.slideCooldown = Math.max(0, p.slideCooldown - dt);
     p.muzzleFlash = Math.max(0, p.muzzleFlash - dt * 14);
-    p.recoilKick = damp(p.recoilKick, 0, 16, dt);
+    p.recoilKick = damp(p.recoilKick, 0, 14, dt);
+    p.recoilOffset = damp(p.recoilOffset || 0, 0, w.scope ? 9.5 : 14, dt);
+    p.scopeKick = damp(p.scopeKick || 0, 0, 13, dt);
+
+    // Bolt-action cycling for sniper (brief stay-in-scope to confirm hit, then unscope & rack bolt!)
+    if (p.boltTimer > 0) {
+      p.boltTimer = Math.max(0, p.boltTimer - dt);
+      const elapsed = p.boltDuration - p.boltTimer;
+      if (!p.boltSoundPlayed && elapsed >= 0.20) {
+        p.boltSoundPlayed = true;
+        if (w.boltAction && p.ammo > 0) this.audio.playSniperBolt();
+      }
+    }
 
     if (p.reloading) {
       p.reloadTimer -= dt;
@@ -1371,8 +1407,17 @@ export class VoxelStrikeGame {
       return;
     }
 
-    const wantsAds = (this.mouse.right || this.keys['KeyX']) && !p.reloading;
-    p.adsAmount = damp(p.adsAmount, wantsAds ? 1 : 0, 14, dt);
+    // Auto-unscope briefly during bolt pull (after 0.14s hit-confirm window) for authentic bolt-action rhythm
+    const inBoltPull = w.boltAction && p.boltTimer > 0.12 && p.boltTimer < p.boltDuration - 0.14;
+    const wantsAds = (this.mouse.right || this.keys['KeyX']) && !p.reloading && !inBoltPull;
+    p.adsAmount = damp(p.adsAmount, wantsAds ? 1 : 0, w.adsSpeed || 14, dt);
+    if (w.scope) {
+      const nowScoped = p.adsAmount > 0.65;
+      if (nowScoped !== !!p.wasScoped) {
+        p.wasScoped = nowScoped;
+        if (!inBoltPull) this.audio.playScopeToggle(nowScoped);
+      }
+    }
 
     const fwd = { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) };
     const right = { x: Math.cos(p.yaw), z: Math.sin(p.yaw) };
@@ -1507,12 +1552,29 @@ export class VoxelStrikeGame {
     p.ammo--;
     p.fireCooldown = w.fireRate;
     p.muzzleFlash = 1.0;
-    p.recoilKick = Math.min(p.recoilKick + 0.35, 1.0);
-    p.pitch = clamp(p.pitch + w.recoil * lerp(1, 0.55, p.adsAmount), -1.48, 1.48);
-    this.screenShake = Math.min(this.screenShake + w.recoil * 6, 0.35);
-    this.crosshairSpread = Math.min(this.crosshairSpread + 14, 36);
+    p.recoilKick = Math.min(p.recoilKick + (w.id === 'sniper' ? 0.95 : 0.35), 1.0);
+
+    if (w.scope) {
+      // Sniper spring recoil: strong visual punch that smoothly recovers back to aim line
+      p.recoilOffset = Math.min((p.recoilOffset || 0) + w.recoil * 1.15, 0.085);
+      p.pitch = clamp(p.pitch + 0.008, -1.48, 1.48);
+      p.scopeKick = 1.0;
+      this.fovPunch = 3.2;
+      this.screenShake = Math.min(this.screenShake + 0.30, 0.38);
+      if (w.boltAction && p.ammo > 0) {
+        p.boltDuration = w.fireRate * 0.90;
+        p.boltTimer = p.boltDuration;
+        p.boltSoundPlayed = false;
+      }
+    } else {
+      p.recoilOffset = Math.min((p.recoilOffset || 0) + w.recoil * 0.45, 0.05);
+      p.pitch = clamp(p.pitch + w.recoil * lerp(0.75, 0.38, p.adsAmount), -1.48, 1.48);
+      this.screenShake = Math.min(this.screenShake + w.recoil * 5.2, 0.32);
+    }
+
+    this.crosshairSpread = Math.min(this.crosshairSpread + (w.id === 'sniper' ? 24 : 14), 38);
     this.shotsFired++;
-    this.audio.playShot(w.id, 0.26);
+    this.audio.playShot(w.id, w.id === 'sniper' ? 0.32 : 0.26);
 
     if (w.jumpImpulse && !p.onGround && p.pitch < -0.5) {
       const fwd = forwardFromYawPitch(p.yaw, p.pitch);
@@ -1523,10 +1585,17 @@ export class VoxelStrikeGame {
     const baseDir = forwardFromYawPitch(p.yaw, p.pitch);
     const right = rightFromYaw(p.yaw);
     const muzzle = this.perspective === 'fps'
-      ? v3Add(v3Add(rayOrigin, v3Scale(baseDir, 0.75)), v3Add(v3Scale(right, lerp(0.24, 0.0, p.adsAmount)), vec3(0, -0.14, 0)))
+      ? v3Add(v3Add(rayOrigin, v3Scale(baseDir, 0.78)), v3Add(v3Scale(right, lerp(0.24, 0.0, p.adsAmount)), vec3(0, -0.14, 0)))
       : v3Add(vec3(p.x, p.y + p.eyeHeight - 0.22, p.z), v3Add(v3Scale(baseDir, 0.8), v3Scale(right, 0.32)));
 
-    const spread = lerp(w.spread, w.adsSpread, p.adsAmount) + (p.onGround ? 0 : 0.012);
+    // Sniper quick-scope precision: laser-accurate once ADS > 0.55!
+    let spread;
+    if (w.scope && p.adsAmount > 0.55) {
+      spread = w.adsSpread + (p.onGround ? 0 : 0.0028);
+    } else {
+      spread = lerp(w.spread, w.adsSpread, p.adsAmount) + (p.onGround ? 0 : 0.011);
+    }
+
     let anyHit = false, anyHeadshot = false, anyKill = false;
 
     for (let pel = 0; pel < w.pellets; pel++) {
@@ -1545,9 +1614,9 @@ export class VoxelStrikeGame {
       // Hit Hostile AI Bots only (no friendly fire!)
       for (const bot of this.bots) {
         if (!bot.alive || !this._areHostile(p, bot)) continue;
-        const th = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.32, maxX: bot.x + 0.32, minY: bot.y + 1.38, maxY: bot.y + 1.96, minZ: bot.z - 0.32, maxZ: bot.z + 0.32 }, bestDist);
+        const th = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.34, maxX: bot.x + 0.34, minY: bot.y + 1.38, maxY: bot.y + 1.98, minZ: bot.z - 0.34, maxZ: bot.z + 0.34 }, bestDist);
         if (th !== null && th < bestDist) { bestDist = th; hitBot = bot; hitPeer = null; isHead = true; }
-        const tb = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.44, maxX: bot.x + 0.44, minY: bot.y, maxY: bot.y + 1.4, minZ: bot.z - 0.44, maxZ: bot.z + 0.44 }, bestDist);
+        const tb = rayIntersectAABB(rayOrigin, dir, { minX: bot.x - 0.45, maxX: bot.x + 0.45, minY: bot.y, maxY: bot.y + 1.4, minZ: bot.z - 0.45, maxZ: bot.z + 0.45 }, bestDist);
         if (tb !== null && tb < bestDist) { bestDist = tb; hitBot = bot; hitPeer = null; isHead = false; }
       }
 
@@ -1559,7 +1628,7 @@ export class VoxelStrikeGame {
           const td = rayIntersectAABB(rayOrigin, dir, { minX: s.x - 1.1, maxX: s.x + 1.1, minY: s.y - 0.9, maxY: s.y + 0.9, minZ: s.z - 1.1, maxZ: s.z + 1.1 }, bestDist);
           if (td !== null && td < bestDist) { bestDist = td; hitPeer = peer; hitBot = null; isHead = false; }
         } else {
-          const th = rayIntersectAABB(rayOrigin, dir, { minX: s.x - 0.35, maxX: s.x + 0.35, minY: s.y + 1.38, maxY: s.y + 1.98, minZ: s.z - 0.35, maxZ: s.z + 0.35 }, bestDist);
+          const th = rayIntersectAABB(rayOrigin, dir, { minX: s.x - 0.36, maxX: s.x + 0.36, minY: s.y + 1.38, maxY: s.y + 1.98, minZ: s.z - 0.36, maxZ: s.z + 0.36 }, bestDist);
           if (th !== null && th < bestDist) { bestDist = th; hitPeer = peer; hitBot = null; isHead = true; }
           const tb = rayIntersectAABB(rayOrigin, dir, { minX: s.x - 0.48, maxX: s.x + 0.48, minY: s.y, maxY: s.y + 1.4, minZ: s.z - 0.48, maxZ: s.z + 0.48 }, bestDist);
           if (tb !== null && tb < bestDist) { bestDist = tb; hitPeer = peer; hitBot = null; isHead = false; }
@@ -1567,35 +1636,60 @@ export class VoxelStrikeGame {
       }
 
       const endPt = v3Add(rayOrigin, v3Scale(dir, bestDist));
-      const tracerCol = w.id === 'sniper' ? [1.0, 0.92, 0.55] : [1.0, 0.85, 0.40];
-      this.tracers.push({
-        x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z,
-        color: tracerCol, thickness: w.id === 'sniper' ? 0.055 : 0.028,
-        life: w.id === 'sniper' ? 0.28 : 0.11, maxLife: w.id === 'sniper' ? 0.28 : 0.11,
-      });
+      const tracerCol = w.id === 'sniper' ? [1.0, 0.96, 0.78] : [1.0, 0.85, 0.40];
+      if (w.id === 'sniper') {
+        // 2-layer supersonic vapor trail: bright hot white core + lingering ionized gold/smoke trail
+        this.tracers.push({
+          x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z,
+          color: [1.0, 1.0, 0.96], thickness: 0.036, life: 0.22, maxLife: 0.22,
+        });
+        this.tracers.push({
+          x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z,
+          color: [1.0, 0.84, 0.46], thickness: 0.088, life: 0.46, maxLife: 0.46,
+        });
+      } else {
+        this.tracers.push({
+          x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z,
+          color: tracerCol, thickness: 0.028, life: 0.11, maxLife: 0.11,
+        });
+      }
       if (pel === 0 && this.net.connected) {
-        this.net.send({ type: 'shoot', x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol });
+        this.net.send({ type: 'shoot', x1: muzzle.x, y1: muzzle.y, z1: muzzle.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol, thickness: w.id === 'sniper' ? 0.065 : 0.03 });
       }
 
       if (hitBot) {
         anyHit = true; if (isHead) anyHeadshot = true;
         const dmg = Math.round(w.damage * (isHead ? w.headMult : 1));
-        if (this._damageBot(hitBot, dmg, isHead, w.short, true, null)) anyKill = true;
-        this._spawnSparks(endPt, isHead ? [1.0, 0.85, 0.2] : [1.0, 0.35, 0.25], isHead ? 10 : 5);
+        // Physical hit knockback impulse (stronger on sniper & shotgun!)
+        const knock = w.id === 'sniper' ? 7.5 : (w.id === 'shotgun' ? 3.2 : 1.6);
+        hitBot.vx += dir.x * knock; hitBot.vz += dir.z * knock;
+        const killed = this._damageBot(hitBot, dmg, isHead, w.short, true, null);
+        if (killed) anyKill = true;
+        const teamCol = hitBot.team === 'blue' ? [0.22, 0.80, 1.0] : [1.0, 0.34, 0.22];
+        this._spawnImpactVFX(endPt, dir, killed ? 'kill' : (isHead ? 'head' : 'body'), teamCol, w.id === 'sniper');
       } else if (hitPeer) {
         anyHit = true; if (isHead) anyHeadshot = true;
         const dmg = Math.round(w.damage * (isHead ? w.headMult : 1));
-        if (this._damageRemotePeer(hitPeer, dmg, isHead, w.short, p)) anyKill = true;
-        this._spawnSparks(endPt, isHead ? [1.0, 0.85, 0.2] : [0.25, 0.95, 0.65], 8);
+        const killed = this._damageRemotePeer(hitPeer, dmg, isHead, w.short, p);
+        if (killed) anyKill = true;
+        this._spawnImpactVFX(endPt, dir, killed ? 'kill' : (isHead ? 'head' : 'body'), [0.25, 0.95, 0.65], w.id === 'sniper');
       } else if (wallDist < w.range) {
-        this._spawnSparks(endPt, [0.95, 0.88, 0.72], 4);
+        this._spawnImpactVFX(endPt, dir, 'wall', [0.95, 0.88, 0.72], w.id === 'sniper');
       }
     }
 
     if (anyHit) {
       this.shotsHit++;
-      this.hitmarker = { timer: 0.22, headshot: anyHeadshot, kill: anyKill };
-      if (anyKill) this.audio.playKill(); else this.audio.playHit(anyHeadshot);
+      const dur = anyKill ? 0.34 : (anyHeadshot ? 0.28 : 0.22);
+      this.hitmarker = { timer: dur, maxTimer: dur, headshot: anyHeadshot, kill: anyKill };
+      if (anyHeadshot) this.critFlash = Math.min(1.0, this.critFlash + 0.65);
+      if (anyKill) {
+        this.killFlash = 0.85;
+        this.fovPunch -= 2.2;
+        this.audio.playKill(anyHeadshot);
+      } else {
+        this.audio.playHit(anyHeadshot);
+      }
     }
     if (p.ammo <= 0) this._startReload();
   }
@@ -1603,12 +1697,16 @@ export class VoxelStrikeGame {
   _damageRemotePeer(peer, dmg, isHead, weaponLabel, attackerPos) {
     const s = peer.smooth;
     if (!s || !s.alive) return false;
-    s.hurtFlash = 0.2;
+    s.hurtFlash = 0.22;
+    const lethal = s.hp - dmg <= 0;
     this.floatingTexts.push({
       x: s.x, y: s.y + (s.isDrone ? 1.3 : 2.1), z: s.z,
-      text: isHead ? `暴击 -${dmg}` : `-${dmg}`,
-      color: isHead ? '#fbbf24' : '#34d399',
-      life: 0.75,
+      vy: isHead || lethal ? 2.5 : 1.7,
+      scale: lethal ? 1.4 : (isHead ? 1.3 : 1.0),
+      text: lethal ? `☠ -${dmg}` : (isHead ? `💥 -${dmg}` : `-${dmg}`),
+      color: lethal ? '#f87171' : (isHead ? '#fbbf24' : '#34d399'),
+      life: lethal || isHead ? 0.95 : 0.75,
+      maxLife: lethal || isHead ? 0.95 : 0.75,
     });
     this.net.send({
       type: 'hit',
@@ -1619,7 +1717,7 @@ export class VoxelStrikeGame {
       weaponLabel,
       attackerPos: { x: attackerPos.x, y: attackerPos.y, z: attackerPos.z },
     });
-    if (s.hp - dmg <= 0) {
+    if (lethal) {
       peer.deaths = (peer.deaths || 0) + 1;
       this._onPlayerKill(peer.name, weaponLabel, isHead ? 180 : 140, isHead);
       return true;
@@ -1630,21 +1728,26 @@ export class VoxelStrikeGame {
   _damageBot(bot, dmg, isHead, weaponLabel, byPlayer, attackerBot = null) {
     if (!bot.alive) return false;
     bot.hp -= dmg;
-    bot.hurtFlash = 0.18;
+    bot.hurtFlash = 0.22;
+    const lethal = bot.hp <= 0;
     if (byPlayer) {
       this.floatingTexts.push({
         x: bot.x + (Math.random() - 0.5) * 0.4, y: bot.y + (isHead ? 2.15 : 1.55), z: bot.z,
-        text: isHead ? `暴击 -${dmg}` : `-${dmg}`, color: isHead ? '#fbbf24' : '#f8fafc', life: 0.75,
+        vy: isHead || lethal ? 2.6 : 1.7,
+        scale: lethal ? 1.45 : (isHead ? 1.32 : 1.0),
+        text: lethal ? `☠ -${dmg}` : (isHead ? `💥 -${dmg}` : `-${dmg}`),
+        color: lethal ? '#f87171' : (isHead ? '#fbbf24' : '#f8fafc'),
+        life: lethal || isHead ? 0.95 : 0.75,
+        maxLife: lethal || isHead ? 0.95 : 0.75,
       });
     }
-    if (bot.hp <= 0) {
+    if (lethal) {
       bot.alive = false;
       bot.respawnTimer = this.isBombMode() ? 9999 : (this.mode === 'ffa' ? 2.2 : 3.0);
       bot.deaths++;
       const expCol = bot.team === 'blue' ? [0.22, 0.72, 1.0] : [0.95, 0.35, 0.22];
-      this._spawnExplosion(vec3(bot.x, bot.y + 1.0, bot.z), expCol, 16, 0.9);
+      this._spawnExplosion(vec3(bot.x, bot.y + 1.0, bot.z), expCol, 22, 1.05);
 
-      // Bomb mode: drop C4 if carrier died
       if (this.isBombMode() && this.bombMatch && this.bombMatch.carrierId === bot.id) {
         this._dropC4(bot);
       }
@@ -1924,11 +2027,19 @@ export class VoxelStrikeGame {
       } else {
         killed = this._damageBot(hitTarget, prim.damage + 6, false, prim.short, true, null);
       }
-      this.hitmarker = { timer: 0.18, headshot: prim.id === 'railgun', kill: killed };
-      if (killed) this.audio.playKill(); else this.audio.playHit(prim.id === 'railgun');
-      this._spawnSparks(endPt, prim.tracerCol, 7);
+      const isRail = prim.id === 'railgun';
+      const dur = killed ? 0.30 : (isRail ? 0.24 : 0.18);
+      this.hitmarker = { timer: dur, maxTimer: dur, headshot: isRail, kill: killed };
+      if (isRail) this.critFlash = Math.min(1.0, this.critFlash + 0.4);
+      if (killed) {
+        this.killFlash = 0.72;
+        this.audio.playKill(isRail);
+      } else {
+        this.audio.playHit(isRail);
+      }
+      this._spawnImpactVFX(endPt, dir, killed ? 'kill' : (isRail ? 'head' : 'body'), prim.tracerCol, isRail);
     } else if (bestDist < maxRange) {
-      this._spawnSparks(endPt, [0.9, 0.85, 0.7], 4);
+      this._spawnImpactVFX(endPt, dir, 'wall', prim.tracerCol, prim.id === 'railgun');
     }
   }
 
@@ -2392,8 +2503,9 @@ export class VoxelStrikeGame {
           }
         }
         if (anyHit) {
-          this.hitmarker = { timer: 0.28, headshot: false, kill: anyKill };
-          if (anyKill) this.audio.playKill(); else this.audio.playHit(false);
+          this.hitmarker = { timer: 0.28, maxTimer: 0.28, headshot: false, kill: anyKill };
+          if (anyKill) { this.killFlash = 0.78; this.audio.playKill(false); }
+          else this.audio.playHit(false);
         }
         this.missiles.splice(i, 1);
       }
@@ -2404,17 +2516,185 @@ export class VoxelStrikeGame {
     for (let i = this.tracers.length - 1; i >= 0; i--) { this.tracers[i].life -= dt; if (this.tracers[i].life <= 0) this.tracers.splice(i, 1); }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i]; pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt; pt.vy -= (pt.gravity || 0) * dt;
+      if (pt.drag) {
+        const d = Math.max(0, 1 - pt.drag * dt);
+        pt.vx *= d; pt.vz *= d;
+      }
       if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.impactBursts.length - 1; i >= 0; i--) {
+      const b = this.impactBursts[i];
+      b.life -= dt;
+      const p = clamp(1 - b.life / b.maxLife, 0, 1);
+      // Fast ease-out expansion for crisp impact shock-rings
+      b.radius = lerp(b.startRadius, b.maxRadius, 1 - (1 - p) * (1 - p));
+      if (b.life <= 0) this.impactBursts.splice(i, 1);
+    }
+    for (let i = this.bulletMarks.length - 1; i >= 0; i--) {
+      this.bulletMarks[i].life -= dt;
+      if (this.bulletMarks[i].life <= 0) this.bulletMarks.splice(i, 1);
     }
     for (let i = this.empWaves.length - 1; i >= 0; i--) {
       const w = this.empWaves[i]; w.life -= dt; w.radius = lerp(w.maxRadius, 1, Math.max(0, w.life / w.maxLife));
       if (w.life <= 0) this.empWaves.splice(i, 1);
     }
-    for (let i = this.floatingTexts.length - 1; i >= 0; i--) { this.floatingTexts[i].life -= dt; this.floatingTexts[i].y += 1.6 * dt; if (this.floatingTexts[i].life <= 0) this.floatingTexts.splice(i, 1); }
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life -= dt;
+      const vy = ft.vy !== undefined ? ft.vy : 1.6;
+      ft.y += vy * dt;
+      if (ft.vy !== undefined) ft.vy = Math.max(0.45, ft.vy - 2.6 * dt);
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
     for (let i = this.damageIndicators.length - 1; i >= 0; i--) { this.damageIndicators[i].life -= dt; if (this.damageIndicators[i].life <= 0) this.damageIndicators.splice(i, 1); }
     let fc = false;
     for (let i = this.killFeed.length - 1; i >= 0; i--) { this.killFeed[i].time -= dt; if (this.killFeed[i].time <= 0) { this.killFeed.splice(i, 1); fc = true; } }
     if (fc) this._updateKillFeedDOM();
+  }
+
+  _spawnImpactVFX(pos, dir, kind, accentCol = [1.0, 0.88, 0.52], isHeavy = false) {
+    // Pull impact point slightly back along incoming ray to avoid z-fighting inside surfaces
+    const ix = pos.x - dir.x * 0.06;
+    const iy = pos.y - dir.y * 0.06;
+    const iz = pos.z - dir.z * 0.06;
+    const scale = isHeavy ? 1.45 : 1.0;
+
+    if (kind === 'wall') {
+      // Persistent dark scorch / bullet hole mark with brief hot glowing ember
+      this.bulletMarks.push({
+        x: ix, y: iy, z: iz,
+        size: isHeavy ? 0.24 : 0.14,
+        life: 6.5, maxLife: 6.5,
+        hotLife: isHeavy ? 0.55 : 0.28,
+      });
+      if (this.bulletMarks.length > 42) this.bulletMarks.shift();
+
+      // Small bright flash on wall strike
+      this.impactBursts.push({
+        x: ix, y: iy, z: iz,
+        color: [1.0, 0.94, 0.72],
+        coreSize: 0.24 * scale,
+        startRadius: 0.10, maxRadius: (isHeavy ? 0.85 : 0.42),
+        radius: 0.10, hasRing: isHeavy,
+        life: isHeavy ? 0.18 : 0.11, maxLife: isHeavy ? 0.18 : 0.11,
+      });
+
+      // Ricochet sparks spraying back from the wall
+      const sparkCount = isHeavy ? 10 : 5;
+      for (let i = 0; i < sparkCount; i++) {
+        const sp = (4.5 + Math.random() * 8.5) * scale;
+        this.particles.push({
+          x: ix, y: iy, z: iz,
+          vx: (-dir.x * 0.55 + (Math.random() - 0.5) * 1.1) * sp,
+          vy: (-dir.y * 0.35 + Math.random() * 0.85 + 0.15) * sp,
+          vz: (-dir.z * 0.55 + (Math.random() - 0.5) * 1.1) * sp,
+          size: (0.08 + Math.random() * 0.07) * scale,
+          color: i % 2 === 0 ? [1.0, 0.92, 0.55] : [1.0, 0.62, 0.22],
+          life: 0.18 + Math.random() * 0.18, maxLife: 0.36, gravity: 22, emissive: 1.0,
+        });
+      }
+      // Concrete / dust puff chunks
+      const dustCount = isHeavy ? 7 : 4;
+      for (let i = 0; i < dustCount; i++) {
+        const sp = (1.6 + Math.random() * 3.4) * scale;
+        this.particles.push({
+          x: ix, y: iy, z: iz,
+          vx: (-dir.x * 0.4 + (Math.random() - 0.5) * 1.2) * sp,
+          vy: (0.4 + Math.random() * 0.9) * sp,
+          vz: (-dir.z * 0.4 + (Math.random() - 0.5) * 1.2) * sp,
+          size: (0.14 + Math.random() * 0.14) * scale,
+          color: [0.76, 0.74, 0.70],
+          life: 0.30 + Math.random() * 0.25, maxLife: 0.55, gravity: 8, drag: 3.5, emissive: 0.08,
+        });
+      }
+      return;
+    }
+
+    if (kind === 'body') {
+      this.impactBursts.push({
+        x: ix, y: iy, z: iz,
+        color: isHeavy ? [1.0, 0.90, 0.45] : accentCol,
+        coreSize: 0.36 * scale,
+        startRadius: 0.16, maxRadius: isHeavy ? 1.25 : 0.72,
+        radius: 0.16, hasRing: true,
+        life: isHeavy ? 0.22 : 0.15, maxLife: isHeavy ? 0.22 : 0.15,
+      });
+      const count = isHeavy ? 14 : 10;
+      for (let i = 0; i < count; i++) {
+        const sp = (5 + Math.random() * 9.5) * scale;
+        const back = i < count * 0.5 ? -0.45 : 0.35;
+        this.particles.push({
+          x: ix, y: iy, z: iz,
+          vx: (dir.x * back + (Math.random() - 0.5) * 1.35) * sp,
+          vy: (Math.random() * 0.9 + 0.15) * sp,
+          vz: (dir.z * back + (Math.random() - 0.5) * 1.35) * sp,
+          size: (0.11 + Math.random() * 0.09) * scale,
+          color: i % 3 === 0 ? [1.0, 0.96, 0.76] : accentCol,
+          life: 0.22 + Math.random() * 0.18, maxLife: 0.40, gravity: 18, emissive: 0.95,
+        });
+      }
+      return;
+    }
+
+    if (kind === 'head') {
+      // Golden crit burst + crisp shockwave ring
+      this.impactBursts.push({
+        x: ix, y: iy, z: iz,
+        color: [1.0, 0.84, 0.22],
+        coreSize: 0.50 * scale,
+        startRadius: 0.20, maxRadius: 1.55 * scale,
+        radius: 0.20, hasRing: true,
+        life: 0.26, maxLife: 0.26,
+      });
+      const count = isHeavy ? 20 : 16;
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (5.5 + Math.random() * 10.5) * scale;
+        this.particles.push({
+          x: ix, y: iy, z: iz,
+          vx: Math.cos(a) * sp * 0.85,
+          vy: (0.45 + Math.random() * 1.05) * sp,
+          vz: Math.sin(a) * sp * 0.85,
+          size: (0.13 + Math.random() * 0.10) * scale,
+          color: i % 2 === 0 ? [1.0, 0.95, 0.45] : [1.0, 0.62, 0.14],
+          life: 0.26 + Math.random() * 0.24, maxLife: 0.50, gravity: 18, emissive: 1.0,
+        });
+      }
+      return;
+    }
+
+    // kind === 'kill': dramatic armor-shatter voxel explosion + double 3D shockwave ring!
+    this.impactBursts.push({
+      x: ix, y: iy, z: iz,
+      color: [1.0, 0.92, 0.55],
+      coreSize: 0.68 * scale,
+      startRadius: 0.24, maxRadius: 2.25 * scale,
+      radius: 0.24, hasRing: true,
+      life: 0.32, maxLife: 0.32,
+    });
+    this.impactBursts.push({
+      x: ix, y: iy, z: iz,
+      color: accentCol,
+      coreSize: 0.36 * scale,
+      startRadius: 0.16, maxRadius: 1.65 * scale,
+      radius: 0.16, hasRing: true,
+      life: 0.26, maxLife: 0.26,
+    });
+    const debrisCount = isHeavy ? 26 : 20;
+    for (let i = 0; i < debrisCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const b = (Math.random() - 0.25) * Math.PI * 0.8;
+      const sp = (4.5 + Math.random() * 11.5) * scale;
+      this.particles.push({
+        x: ix, y: iy, z: iz,
+        vx: Math.cos(a) * Math.cos(b) * sp + dir.x * (isHeavy ? 4.2 : 1.8),
+        vy: Math.abs(Math.sin(b)) * sp + 2.8,
+        vz: Math.sin(a) * Math.cos(b) * sp + dir.z * (isHeavy ? 4.2 : 1.8),
+        size: (0.15 + Math.random() * 0.16) * (i % 4 === 0 ? 1.25 : 1.0),
+        color: i % 3 === 0 ? [1.0, 0.90, 0.36] : (i % 3 === 1 ? accentCol : [0.22, 0.26, 0.32]),
+        life: 0.38 + Math.random() * 0.34, maxLife: 0.72, gravity: 20, emissive: i % 3 === 2 ? 0.15 : 0.92,
+      });
+    }
   }
 
   _spawnSparks(pos, color, count) {
@@ -2490,8 +2770,13 @@ export class VoxelStrikeGame {
     }
 
     const p = this.player, w = INFANTRY_WEAPONS[p.weaponId], spd = Math.hypot(p.vx, p.vz);
-    this.currentFov = damp(this.currentFov, lerp(this.fovBase + (p.sliding ? 9 : clamp((spd - 12) * 0.8, 0, 10)), w.adsFov, p.adsAmount), 14, dt);
-    this.camYaw = p.yaw; this.camPitch = p.pitch;
+    const targetFov = clamp(
+      lerp(this.fovBase + (p.sliding ? 9 : clamp((spd - 12) * 0.8, 0, 10)), w.adsFov, p.adsAmount) + (this.fovPunch || 0),
+      18, 110
+    );
+    this.currentFov = damp(this.currentFov, targetFov, w.adsSpeed || 14, dt);
+    this.camYaw = p.yaw;
+    this.camPitch = clamp(p.pitch + (p.recoilOffset || 0), -1.48, 1.48);
     this.camRoll = damp(this.camRoll, p.sliding ? -0.07 : 0, 10, dt);
 
     const headPos = vec3(p.x, p.y + p.eyeHeight, p.z);
@@ -2499,7 +2784,7 @@ export class VoxelStrikeGame {
       const bob = p.onGround && !p.sliding && spd > 1 ? Math.sin(p.walkCycle) * 0.045 * lerp(1, 0.2, p.adsAmount) : 0;
       this.camPos = vec3(headPos.x + shakeX, headPos.y + bob + shakeY, headPos.z);
     } else {
-      const fwd = forwardFromYawPitch(p.yaw, p.pitch), right = rightFromYaw(p.yaw);
+      const fwd = forwardFromYawPitch(p.yaw, this.camPitch), right = rightFromYaw(p.yaw);
       const backDist = lerp(4.1, 2.4, p.adsAmount), shoulder = lerp(0.88, 0.64, p.adsAmount);
       const desired = vec3(headPos.x - fwd.x * backDist + right.x * shoulder, Math.max(p.y + 0.65, headPos.y - fwd.y * backDist + 0.55), headPos.z - fwd.z * backDist + right.z * shoulder);
       const ray = v3Sub(desired, headPos), dist = v3Len(ray);
@@ -2649,6 +2934,34 @@ export class VoxelStrikeGame {
       const a = clamp(pt.life / pt.maxLife, 0, 1), s = pt.size * (0.4 + 0.6 * a);
       r.pushBox(pt.x, pt.y, pt.z, s, s, s, pt.color[0], pt.color[1], pt.color[2], a, TEX.SOLID, pt.emissive || 0.7);
     }
+    for (const bm of this.bulletMarks) {
+      const a = clamp(bm.life / Math.min(bm.maxLife, 1.5), 0, 1) * 0.85;
+      r.pushBox(bm.x, bm.y, bm.z, bm.size, bm.size, bm.size, 0.06, 0.07, 0.09, a, TEX.SOLID, 0.05);
+      const age = bm.maxLife - bm.life;
+      if (age < bm.hotLife) {
+        const ha = clamp(1 - age / bm.hotLife, 0, 1);
+        const hs = bm.size * 0.65;
+        r.pushBox(bm.x, bm.y, bm.z, hs, hs, hs, 1.0, 0.52, 0.14, ha, TEX.SOLID, 1.0);
+      }
+    }
+    for (const b of this.impactBursts) {
+      const a = clamp(b.life / b.maxLife, 0, 1);
+      // Bright impact flash core (shrinks fast)
+      const cs = b.coreSize * (0.35 + 0.85 * a);
+      r.pushBox(b.x, b.y, b.z, cs, cs, cs, 1.0, 0.98, 0.88, a * 0.92, TEX.SOLID, 1.0, this.time * 9, this.time * 6, 0);
+      // Expanding 3D shockwave ring around impact point
+      if (b.hasRing) {
+        const segs = 8;
+        const thick = Math.max(0.05, b.coreSize * 0.24 * a);
+        const segLen = (b.radius * Math.PI * 2 / segs) * 0.85;
+        for (let s = 0; s < segs; s++) {
+          const ang = (s / segs) * Math.PI * 2 + (1 - a) * 0.8;
+          const rx = b.x + Math.cos(ang) * b.radius;
+          const rz = b.z + Math.sin(ang) * b.radius;
+          r.pushBox(rx, b.y, rz, thick, thick, segLen, b.color[0], b.color[1], b.color[2], a * 0.78, TEX.SOLID, 1.0, -ang, 0, 0);
+        }
+      }
+    }
     for (const w of this.empWaves) {
       const a = clamp(w.life / w.maxLife, 0, 1) * 0.42;
       r.pushBox(w.x, w.y, w.z, w.radius * 2, w.radius * 0.35, w.radius * 2, 0.2, 0.88, 1.0, a, TEX.SOLID, 1.0, this.time * 4, 0, 0);
@@ -2658,7 +2971,7 @@ export class VoxelStrikeGame {
     let vmProj = null;
     if (this.state === 'playing' && !this.isPilotingDrone() && this.perspective === 'fps' && this.player.alive) {
       const w = INFANTRY_WEAPONS[this.player.weaponId];
-      if (!(w.scope && this.player.adsAmount > 0.72)) {
+      if (!(w.scope && this.player.adsAmount > 0.65)) {
         this._drawFPSViewmodel(this.player, w);
         vmProj = mat4Perspective(65 * DEG2RAD, aspect, 0.04, 15);
       }
@@ -2791,19 +3104,49 @@ export class VoxelStrikeGame {
     const bobX = p.onGround && !p.sliding && spd > 1 ? Math.cos(p.walkCycle * 0.5) * 0.022 * lerp(1, 0.15, p.adsAmount) : 0;
     const bobY = p.onGround && !p.sliding && spd > 1 ? Math.abs(Math.sin(p.walkCycle * 0.5)) * 0.024 * lerp(1, 0.15, p.adsAmount) : 0;
     const reloadDip = p.reloading ? Math.sin((1 - p.reloadTimer / w.reloadTime) * Math.PI) * 0.35 : 0;
-    const kickZ = p.recoilKick * 0.12, kickPitch = p.recoilKick * 0.18;
-    const gx = lerp(0.30, 0.0, p.adsAmount) + bobX, gy = lerp(-0.27, -0.17, p.adsAmount) - bobY - reloadDip, gz = lerp(-0.62, -0.46, p.adsAmount) + kickZ;
 
-    r.pushViewmodelBox(gx, gy, gz, 0.13, 0.16, w.bodyLen, w.color[0], w.color[1], w.color[2], 1, TEX.METAL, 0, 0, kickPitch, 0);
-    r.pushViewmodelBox(gx, gy + 0.09, gz - 0.04, 0.06, 0.035, w.bodyLen * 0.78, w.accent[0], w.accent[1], w.accent[2], 1, TEX.SOLID, 0.65, 0, kickPitch, 0);
-    r.pushViewmodelBox(gx, gy + 0.025, gz - w.bodyLen * 0.5 - w.barrelLen * 0.35, 0.065, 0.065, w.barrelLen * 0.75, 0.16, 0.18, 0.21, 1, TEX.METAL, 0, 0, kickPitch, 0);
-    r.pushViewmodelBox(gx, gy - 0.13, gz - 0.05, 0.07, 0.18, 0.11, 0.14, 0.16, 0.19, 1, TEX.SOLID, 0, 0, kickPitch + 0.15, 0);
-    if (w.scope) r.pushViewmodelBox(gx, gy + 0.135, gz - 0.04, 0.075, 0.075, 0.32, 0.14, 0.16, 0.18, 1, TEX.METAL, 0, 0, kickPitch, 0);
-    else r.pushViewmodelBox(gx, gy + 0.115, gz + 0.08, 0.05, 0.045, 0.08, 0.18, 0.22, 0.26, 1, TEX.SOLID, 0, 0, kickPitch, 0);
+    // Bolt-action cycling animation for sniper rifle (tilt rifle + slide bolt handle)
+    let boltTilt = 0, boltDip = 0, boltSlide = 0, boltLift = 0;
+    if (w.boltAction && p.boltTimer > 0 && p.boltDuration > 0) {
+      const prog = clamp(1 - p.boltTimer / p.boltDuration, 0, 1);
+      if (prog > 0.16 && prog < 0.96) {
+        const bp = (prog - 0.16) / 0.80; // 0..1 across bolt cycle
+        const env = Math.sin(bp * Math.PI);
+        boltTilt = env * 0.30;
+        boltDip = env * 0.055;
+        // Pull back quickly then lock forward
+        boltSlide = bp < 0.5 ? (bp * 2) * 0.11 : ((1 - bp) * 2) * 0.11;
+        boltLift = Math.sin(bp * Math.PI) * 0.032;
+      }
+    }
+
+    const kickZ = p.recoilKick * (w.scope ? 0.17 : 0.12);
+    const kickPitch = p.recoilKick * (w.scope ? 0.24 : 0.18) + boltDip * 1.4;
+    const gx = lerp(0.30, 0.0, p.adsAmount) + bobX - boltDip * 0.5;
+    const gy = lerp(-0.27, -0.17, p.adsAmount) - bobY - reloadDip - boltDip;
+    const gz = lerp(-0.62, -0.46, p.adsAmount) + kickZ;
+
+    r.pushViewmodelBox(gx, gy, gz, 0.13, 0.16, w.bodyLen, w.color[0], w.color[1], w.color[2], 1, TEX.METAL, 0, 0, kickPitch, boltTilt);
+    r.pushViewmodelBox(gx, gy + 0.09, gz - 0.04, 0.06, 0.035, w.bodyLen * 0.78, w.accent[0], w.accent[1], w.accent[2], 1, TEX.SOLID, 0.65, 0, kickPitch, boltTilt);
+    r.pushViewmodelBox(gx, gy + 0.025, gz - w.bodyLen * 0.5 - w.barrelLen * 0.35, 0.065, 0.065, w.barrelLen * 0.75, 0.16, 0.18, 0.21, 1, TEX.METAL, 0, 0, kickPitch, boltTilt);
+    r.pushViewmodelBox(gx, gy - 0.13, gz - 0.05, 0.07, 0.18, 0.11, 0.14, 0.16, 0.19, 1, TEX.SOLID, 0, 0, kickPitch + 0.15, boltTilt);
+    if (w.scope) {
+      // Tactical sniper optics tube, objective bell, muzzle brake & animated silver bolt handle
+      r.pushViewmodelBox(gx, gy + 0.135, gz - 0.05, 0.072, 0.072, 0.34, 0.12, 0.15, 0.19, 1, TEX.METAL, 0, 0, kickPitch, boltTilt);
+      r.pushViewmodelBox(gx, gy + 0.135, gz - 0.23, 0.092, 0.092, 0.08, 0.15, 0.18, 0.22, 1, TEX.METAL, 0, 0, kickPitch, boltTilt);
+      r.pushViewmodelBox(gx, gy + 0.135, gz + 0.125, 0.055, 0.055, 0.015, 0.15, 0.75, 0.95, 0.85, TEX.SOLID, 0.9, 0, kickPitch, boltTilt);
+      // Heavy muzzle brake
+      r.pushViewmodelBox(gx, gy + 0.025, gz - w.bodyLen * 0.5 - w.barrelLen * 0.73, 0.095, 0.085, 0.11, 0.22, 0.24, 0.28, 1, TEX.METAL, 0, 0, kickPitch, boltTilt);
+      // Animated bolt handle on right side of receiver
+      r.pushViewmodelBox(gx + 0.09, gy + 0.045 + boltLift, gz + 0.06 + boltSlide, 0.075, 0.024, 0.024, 0.82, 0.86, 0.92, 1, TEX.METAL, 0.25, 0, kickPitch, boltTilt);
+      r.pushViewmodelBox(gx + 0.13, gy + 0.042 + boltLift, gz + 0.06 + boltSlide, 0.032, 0.032, 0.032, 0.92, 0.94, 0.98, 1, TEX.SOLID, 0.35, 0, kickPitch, boltTilt);
+    } else {
+      r.pushViewmodelBox(gx, gy + 0.115, gz + 0.08, 0.05, 0.045, 0.08, 0.18, 0.22, 0.26, 1, TEX.SOLID, 0, 0, kickPitch, 0);
+    }
     if (p.muzzleFlash > 0.22) {
-      const mfz = gz - w.bodyLen * 0.5 - w.barrelLen * 0.78, s = 0.20 * p.muzzleFlash;
-      r.pushViewmodelBox(gx, gy + 0.025, mfz, s, 0.035, 0.04, 1.0, 0.90, 0.35, 0.92, TEX.SOLID, 1.0, 0, 0, this.time * 35);
-      r.pushViewmodelBox(gx, gy + 0.025, mfz, 0.035, s, 0.04, 1.0, 0.95, 0.55, 0.92, TEX.SOLID, 1.0, 0, 0, this.time * 35);
+      const mfz = gz - w.bodyLen * 0.5 - w.barrelLen * 0.78, s = (w.scope ? 0.30 : 0.20) * p.muzzleFlash;
+      r.pushViewmodelBox(gx, gy + 0.025, mfz, s, 0.04, 0.04, 1.0, 0.90, 0.35, 0.92, TEX.SOLID, 1.0, 0, 0, this.time * 35);
+      r.pushViewmodelBox(gx, gy + 0.025, mfz, 0.04, s, 0.04, 1.0, 0.95, 0.55, 0.92, TEX.SOLID, 1.0, 0, 0, this.time * 35);
     }
   }
 
@@ -2819,25 +3162,42 @@ export class VoxelStrikeGame {
       g.addColorStop(0, 'rgba(239,68,68,0)'); g.addColorStop(1, `rgba(239,68,68,${this.damageFlash * 0.48})`);
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     }
+    if (this.critFlash > 0.01) {
+      const g = ctx.createRadialGradient(cx, cy, h * 0.34, cx, cy, h * 0.78);
+      g.addColorStop(0, 'rgba(251,191,36,0)'); g.addColorStop(1, `rgba(251,191,36,${this.critFlash * 0.22})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
+    if (this.killFlash > 0.01) {
+      const g = ctx.createRadialGradient(cx, cy, h * 0.36, cx, cy, h * 0.78);
+      g.addColorStop(0, 'rgba(248,113,113,0)'); g.addColorStop(1, `rgba(248,113,113,${this.killFlash * 0.26})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
     if (this.empFlash > 0.01) { ctx.fillStyle = `rgba(34,211,238,${this.empFlash * 0.18})`; ctx.fillRect(0, 0, w, h); }
 
     const isSniperScoped = !this.isPilotingDrone() && this.perspective === 'fps' &&
-      this.player && this.player.alive && INFANTRY_WEAPONS[this.player.weaponId].scope && this.player.adsAmount > 0.72;
+      this.player && this.player.alive && INFANTRY_WEAPONS[this.player.weaponId].scope && this.player.adsAmount > 0.65;
     if (isSniperScoped) this._drawSniperScope(ctx, w, h, dpr);
     if (this.isPilotingDrone()) this._drawFPVAvionics(ctx, w, h, dpr);
     if (this.isInfantryMode()) this._drawEnemyBars(ctx, w, h, dpr);
     if (this.isBombMode()) this._drawBombMarkers(ctx, w, h, dpr);
 
-    // Floating damage numbers
+    // Floating damage numbers with crisp pop-in animation
     ctx.save();
-    ctx.font = `700 ${15 * dpr}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     for (const ft of this.floatingTexts) {
       const sc = projectToScreen(ft, this.lastViewProj, w, h);
       if (!sc || !sc.inView) continue;
-      ctx.globalAlpha = clamp(ft.life * 1.6, 0, 1);
-      ctx.fillStyle = '#0f172a'; ctx.fillText(ft.text, sc.x + 1.5, sc.y + 1.5);
-      ctx.fillStyle = ft.color; ctx.fillText(ft.text, sc.x, sc.y);
+      const maxL = ft.maxLife || 0.75;
+      const age = clamp(1 - ft.life / maxL, 0, 1);
+      const pop = age < 0.14 ? lerp(1.45, 1.0, age / 0.14) : 1.0;
+      const fontSize = Math.round(15 * (ft.scale || 1.0) * pop * dpr);
+      ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+      ctx.globalAlpha = clamp(ft.life * 1.8, 0, 1);
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+      ctx.strokeText(ft.text, sc.x, sc.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, sc.x, sc.y);
     }
     ctx.restore();
 
@@ -2851,6 +3211,10 @@ export class VoxelStrikeGame {
 
     if (!isSniperScoped && (this.isPilotingDrone() || (this.player && this.player.alive))) {
       this._drawCrosshair(ctx, cx, cy, dpr);
+    }
+    // Always draw hitmarker on top (including while scoped in with sniper!)
+    if (this.hitmarker.timer > 0) {
+      this._drawHitmarker(ctx, cx, cy, dpr);
     }
 
     if (this.banner.timer > 0) {
@@ -2914,13 +3278,97 @@ export class VoxelStrikeGame {
   }
 
   _drawSniperScope(ctx, w, h, dpr) {
-    const cx = w * 0.5, cy = h * 0.5, rad = Math.min(w, h) * 0.42;
-    ctx.save(); ctx.fillStyle = 'rgba(8,11,16,0.96)';
-    ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.arc(cx, cy, rad, 0, Math.PI * 2, true); ctx.fill();
-    ctx.strokeStyle = 'rgba(15,23,42,0.9)'; ctx.lineWidth = 2 * dpr;
-    ctx.beginPath(); ctx.moveTo(cx - rad, cy); ctx.lineTo(cx + rad, cy); ctx.moveTo(cx, cy - rad); ctx.lineTo(cx, cy + rad); ctx.stroke();
-    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, 3 * dpr, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+    const p = this.player;
+    const kickPx = (p && p.scopeKick ? p.scopeKick : 0) * 18 * dpr;
+    const cx = w * 0.5;
+    const cy = h * 0.5 - kickPx;
+    const rad = Math.min(w, h) * 0.44;
+
+    ctx.save();
+    // Outer blackout mask
+    ctx.fillStyle = 'rgba(5,8,14,0.97)';
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2, true);
+    ctx.fill();
+
+    // Clip inside optical lens for vignette & crisp reticle
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Subtle glass rim vignette
+    const vig = ctx.createRadialGradient(cx, cy, rad * 0.62, cx, cy, rad);
+    vig.addColorStop(0, 'rgba(15,23,42,0)');
+    vig.addColorStop(0.84, 'rgba(8,12,20,0.22)');
+    vig.addColorStop(1, 'rgba(4,7,12,0.88)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+
+    // Fine precision center hairlines
+    ctx.strokeStyle = 'rgba(15,23,42,0.92)';
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(cx - rad, cy); ctx.lineTo(cx + rad, cy);
+    ctx.moveTo(cx, cy - rad); ctx.lineTo(cx, cy + rad);
+    ctx.stroke();
+
+    // Thick tactical outer duplex posts (left, right, bottom)
+    ctx.strokeStyle = 'rgba(8,12,20,0.96)';
+    ctx.lineWidth = 4.2 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(cx - rad, cy); ctx.lineTo(cx - rad * 0.42, cy);
+    ctx.moveTo(cx + rad * 0.42, cy); ctx.lineTo(cx + rad, cy);
+    ctx.moveTo(cx, cy + rad * 0.42); ctx.lineTo(cx, cy + rad);
+    ctx.stroke();
+
+    // Mil-dot stadia ticks along horizontal and vertical axes
+    const step = rad * 0.085;
+    ctx.strokeStyle = 'rgba(15,23,42,0.92)';
+    ctx.lineWidth = 1.4 * dpr;
+    ctx.beginPath();
+    for (let i = 1; i <= 4; i++) {
+      const off = step * i;
+      const tickH = (i % 2 === 0 ? 7 : 4.5) * dpr;
+      ctx.moveTo(cx - off, cy - tickH); ctx.lineTo(cx - off, cy + tickH);
+      ctx.moveTo(cx + off, cy - tickH); ctx.lineTo(cx + off, cy + tickH);
+      ctx.moveTo(cx - tickH, cy - off); ctx.lineTo(cx + tickH, cy - off);
+      // Lower ballistic drop chevrons/bars
+      const dropW = (5 + i * 3.2) * dpr;
+      ctx.moveTo(cx - dropW, cy + off); ctx.lineTo(cx + dropW, cy + off);
+    }
+    ctx.stroke();
+
+    // Subtle illuminated red dot glow + crisp pinpoint center
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 9 * dpr);
+    glow.addColorStop(0, 'rgba(239,68,68,0.85)');
+    glow.addColorStop(0.5, 'rgba(239,68,68,0.22)');
+    glow.addColorStop(1, 'rgba(239,68,68,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.2 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tactical scope telemetry readout near bottom edge of lens
+    const cycling = p && (p.boltTimer > 0 || p.fireCooldown > 0.05);
+    ctx.font = `700 ${10 * dpr}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = cycling ? 'rgba(251,191,36,0.9)' : 'rgba(56,235,210,0.85)';
+    ctx.fillText(cycling ? 'CYCLING BOLT' : '6.0x  READY', cx, cy + rad * 0.78);
+    ctx.restore();
+
+    // Machined metallic scope ring bevel
+    ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = 3 * dpr;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -3044,14 +3492,60 @@ export class VoxelStrikeGame {
     ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 4 * dpr; lines();
     ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; lines();
     ctx.fillStyle = col; ctx.fillRect(cx - 1.5 * dpr, cy - 1.5 * dpr, 3 * dpr, 3 * dpr);
-    if (this.hitmarker.timer > 0) {
-      const a = clamp(this.hitmarker.timer / 0.22, 0, 1), hm = 10 * dpr;
-      ctx.strokeStyle = this.hitmarker.kill ? `rgba(239,68,68,${a})` : (this.hitmarker.headshot ? `rgba(251,191,36,${a})` : `rgba(255,255,255,${a})`);
-      ctx.lineWidth = 2.6 * dpr; ctx.beginPath();
-      ctx.moveTo(cx - hm, cy - hm); ctx.lineTo(cx - 4 * dpr, cy - 4 * dpr);
-      ctx.moveTo(cx + hm, cy - hm); ctx.lineTo(cx + 4 * dpr, cy - 4 * dpr);
-      ctx.moveTo(cx - hm, cy + hm); ctx.lineTo(cx - 4 * dpr, cy + 4 * dpr);
-      ctx.moveTo(cx + hm, cy + hm); ctx.lineTo(cx + 4 * dpr, cy + 4 * dpr);
+    ctx.restore();
+  }
+
+  _drawHitmarker(ctx, cx, cy, dpr) {
+    const hm = this.hitmarker;
+    if (!hm || hm.timer <= 0) return;
+    const maxT = hm.maxTimer || 0.22;
+    const t = clamp(hm.timer / maxT, 0, 1); // 1 -> 0
+    const prog = 1 - t; // 0 -> 1
+    // Fast initial punch-out then tighten
+    const pop = prog < 0.22 ? lerp(1.55, 1.0, prog / 0.22) : 1.0;
+    const a = clamp(t * 1.45, 0, 1);
+
+    const isKill = !!hm.kill;
+    const isHead = !!hm.headshot;
+    const inner = (isKill ? 6.5 : 4.5) * dpr * pop;
+    const outer = (isKill ? 17.5 : (isHead ? 15.0 : 12.0)) * dpr * pop;
+    const strokeCol = isKill
+      ? `rgba(248,68,68,${a})`
+      : (isHead ? `rgba(251,191,36,${a})` : `rgba(255,255,255,${a})`);
+
+    const drawX = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - outer, cy - outer); ctx.lineTo(cx - inner, cy - inner);
+      ctx.moveTo(cx + outer, cy - outer); ctx.lineTo(cx + inner, cy - inner);
+      ctx.moveTo(cx - outer, cy + outer); ctx.lineTo(cx - inner, cy + inner);
+      ctx.moveTo(cx + outer, cy + outer); ctx.lineTo(cx + inner, cy + inner);
+      ctx.stroke();
+    };
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    // Dark outline so hitmarker pops clearly over bright scope or flashes
+    ctx.strokeStyle = `rgba(8,12,20,${a * 0.85})`;
+    ctx.lineWidth = (isKill ? 5.6 : 4.4) * dpr;
+    drawX();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = (isKill ? 3.2 : (isHead ? 2.8 : 2.4)) * dpr;
+    drawX();
+
+    // Expanding shock-ring on headshot or kill!
+    if (isKill) {
+      const ringR = lerp(8, 28, 1 - (1 - prog) * (1 - prog)) * dpr;
+      ctx.strokeStyle = `rgba(248,113,113,${a * 0.82})`;
+      ctx.lineWidth = 2.2 * dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isHead) {
+      const ringR = lerp(7, 20, 1 - (1 - prog) * (1 - prog)) * dpr;
+      ctx.strokeStyle = `rgba(251,191,36,${a * 0.78})`;
+      ctx.lineWidth = 1.8 * dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();

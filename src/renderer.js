@@ -145,9 +145,11 @@ export class VoxelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-    // Static world buffer
-    this.staticBuf = gl.createBuffer();
-    this.staticVertCount = 0;
+    // Chunked static world buffers (frustum + distance LOD culled for smooth 400m x 400m rendering)
+    this.globalStatic = { buf: null, count: 0 };
+    this.staticChunks = [];
+    this.frustumPlanes = new Float32Array(24); // 6 planes * 4 floats (a,b,c,d)
+    this.lastRenderStats = { chunksDrawn: 0, totalChunks: 0, staticVertsDrawn: 0 };
 
     // Dynamic world buffer (preallocated for zero GC)
     this.maxDynVerts = 48000;
@@ -368,25 +370,123 @@ export class VoxelRenderer {
     return { width: this.canvas.width, height: this.canvas.height, aspect: w / h };
   }
 
-  // Compile static map boxes into one GPU buffer
-  buildStaticWorld(boxes) {
-    const vertsPerBox = 36;
-    const arr = new Float32Array(boxes.length * vertsPerBox * FLOATS_PER_VERT);
+  _disposeStaticChunks() {
+    const gl = this.gl;
+    if (this.globalStatic.buf) { gl.deleteBuffer(this.globalStatic.buf); this.globalStatic.buf = null; }
+    this.globalStatic.count = 0;
+    for (const ch of this.staticChunks) {
+      if (ch.mainBuf) gl.deleteBuffer(ch.mainBuf);
+      if (ch.detailBuf) gl.deleteBuffer(ch.detailBuf);
+    }
+    this.staticChunks = [];
+  }
+
+  _uploadBoxList(list) {
+    if (!list.length) return { buf: null, count: 0 };
+    const maxVerts = list.length * 36;
+    const arr = new Float32Array(maxVerts * FLOATS_PER_VERT);
     let count = 0;
-    for (let i = 0; i < boxes.length; i++) {
-      const b = boxes[i];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      // Skip hidden -Y bottom faces on boxes sitting directly on the ground plane
+      const skipBottom = b.minY <= 0.03 && b.minY >= -0.05;
       count = this._writeBox(
-        arr, count, boxes.length * vertsPerBox,
+        arr, count, maxVerts,
         b.x, b.y, b.z, b.w, b.h, b.d,
         0, 0, 0,
         b.color[0], b.color[1], b.color[2], 1.0,
-        b.tex, b.emissive || 0
+        b.tex, b.emissive || 0,
+        skipBottom
       );
     }
-    this.staticVertCount = count;
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, arr.subarray(0, count * FLOATS_PER_VERT), gl.STATIC_DRAW);
+    return { buf, count };
+  }
+
+  // Compile static map boxes into 64m spatial chunks (main + detail LOD) + global ground/landmark chunk
+  buildStaticWorld(boxes) {
+    this._disposeStaticChunks();
+    const CHUNK_SIZE = 64;
+    const globalList = [];
+    const chunkMap = new Map();
+
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      // Ground plane, huge road strips, perimeter walls, and tall skyline landmarks (>14m) stay always visible
+      if (b.w >= 68 || b.d >= 68 || b.maxY >= 14.5) {
+        globalList.push(b);
+        continue;
+      }
+      const cx = Math.floor(b.x / CHUNK_SIZE);
+      const cz = Math.floor(b.z / CHUNK_SIZE);
+      const key = `${cx},${cz}`;
+      let entry = chunkMap.get(key);
+      if (!entry) {
+        entry = {
+          minX: Infinity, minY: Infinity, minZ: Infinity,
+          maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity,
+          main: [], detail: [],
+        };
+        chunkMap.set(key, entry);
+      }
+      if (b.minX < entry.minX) entry.minX = b.minX;
+      if (b.minY < entry.minY) entry.minY = b.minY;
+      if (b.minZ < entry.minZ) entry.minZ = b.minZ;
+      if (b.maxX > entry.maxX) entry.maxX = b.maxX;
+      if (b.maxY > entry.maxY) entry.maxY = b.maxY;
+      if (b.maxZ > entry.maxZ) entry.maxZ = b.maxZ;
+
+      const isDetail = Math.max(b.w, b.d) < 6.4 && b.h < 4.2 && b.maxY < 10;
+      if (isDetail) entry.detail.push(b);
+      else entry.main.push(b);
+    }
+
+    this.globalStatic = this._uploadBoxList(globalList);
+    for (const entry of chunkMap.values()) {
+      const m = this._uploadBoxList(entry.main);
+      const d = this._uploadBoxList(entry.detail);
+      if (m.count === 0 && d.count === 0) continue;
+      this.staticChunks.push({
+        minX: entry.minX, minY: entry.minY, minZ: entry.minZ,
+        maxX: entry.maxX, maxY: entry.maxY, maxZ: entry.maxZ,
+        cx: (entry.minX + entry.maxX) * 0.5,
+        cz: (entry.minZ + entry.maxZ) * 0.5,
+        radius: Math.hypot((entry.maxX - entry.minX) * 0.5, (entry.maxZ - entry.minZ) * 0.5),
+        mainBuf: m.buf, mainCount: m.count,
+        detailBuf: d.buf, detailCount: d.count,
+      });
+    }
+  }
+
+  _extractFrustumPlanes(m) {
+    const p = this.frustumPlanes;
+    // Left: row3 + row0
+    p[0] = m[3] + m[0]; p[1] = m[7] + m[4]; p[2] = m[11] + m[8]; p[3] = m[15] + m[12];
+    // Right: row3 - row0
+    p[4] = m[3] - m[0]; p[5] = m[7] - m[4]; p[6] = m[11] - m[8]; p[7] = m[15] - m[12];
+    // Bottom: row3 + row1
+    p[8] = m[3] + m[1]; p[9] = m[7] + m[5]; p[10] = m[11] + m[9]; p[11] = m[15] + m[13];
+    // Top: row3 - row1
+    p[12] = m[3] - m[1]; p[13] = m[7] - m[5]; p[14] = m[11] - m[9]; p[15] = m[15] - m[13];
+    // Near: row3 + row2
+    p[16] = m[3] + m[2]; p[17] = m[7] + m[6]; p[18] = m[11] + m[10]; p[19] = m[15] + m[14];
+    // Far: row3 - row2
+    p[20] = m[3] - m[2]; p[21] = m[7] - m[6]; p[22] = m[11] - m[10]; p[23] = m[15] - m[14];
+  }
+
+  _aabbInFrustum(minX, minY, minZ, maxX, maxY, maxZ) {
+    const p = this.frustumPlanes;
+    for (let i = 0; i < 24; i += 4) {
+      const nx = p[i], ny = p[i + 1], nz = p[i + 2], d = p[i + 3];
+      const px = nx >= 0 ? maxX : minX;
+      const py = ny >= 0 ? maxY : minY;
+      const pz = nz >= 0 ? maxZ : minZ;
+      if (nx * px + ny * py + nz * pz + d < 0) return false;
+    }
+    return true;
   }
 
   beginFrame() {
@@ -482,8 +582,9 @@ export class VoxelRenderer {
     return count + 12;
   }
 
-  _writeBox(arr, count, maxVerts, cx, cy, cz, w, h, d, yaw, pitch, roll, r, g, b, a, texId, emissive) {
-    if (count + 36 > maxVerts) return count;
+  _writeBox(arr, count, maxVerts, cx, cy, cz, w, h, d, yaw, pitch, roll, r, g, b, a, texId, emissive, skipBottom = false) {
+    const needed = skipBottom ? 30 : 36;
+    if (count + needed > maxVerts) return count;
     const pad = 0.015;
     const u0 = (texId + pad) / NUM_TILES;
     const u1 = (texId + 1 - pad) / NUM_TILES;
@@ -519,6 +620,7 @@ export class VoxelRenderer {
     let off = count * FLOATS_PER_VERT;
 
     for (let f = 0; f < 6; f++) {
+      if (skipBottom && f === 1) continue;
       const face = CUBE_FACES[f];
       let nx = face.n[0], ny = face.n[1], nz = face.n[2];
       if (hasRot) {
@@ -555,7 +657,7 @@ export class VoxelRenderer {
         arr[off++] = emissive;
       }
     }
-    return count + 36;
+    return count + needed;
   }
 
   _bindMeshAttribs(buf) {
@@ -610,11 +712,38 @@ export class VoxelRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.uniform1i(this.loc.uAtlas, 0);
 
-    // Static world
-    if (this.staticVertCount > 0) {
-      this._bindMeshAttribs(this.staticBuf);
-      gl.drawArrays(gl.TRIANGLES, 0, this.staticVertCount);
+    // Static world: always-visible global ground/landmarks + frustum & distance-LOD culled 64m chunks
+    let chunksDrawn = 0;
+    let staticVertsDrawn = 0;
+    if (this.globalStatic.count > 0 && this.globalStatic.buf) {
+      this._bindMeshAttribs(this.globalStatic.buf);
+      gl.drawArrays(gl.TRIANGLES, 0, this.globalStatic.count);
+      staticVertsDrawn += this.globalStatic.count;
     }
+
+    this._extractFrustumPlanes(viewProj);
+    const maxMainDist = Math.max(295, (map.fogFar || 320) * 0.92);
+    const maxDetailDist = 165;
+    for (let i = 0; i < this.staticChunks.length; i++) {
+      const ch = this.staticChunks[i];
+      const dist = Math.hypot(ch.cx - camPos.x, ch.cz - camPos.z) - ch.radius;
+      if (dist > maxMainDist) continue;
+      if (!this._aabbInFrustum(ch.minX, ch.minY, ch.minZ, ch.maxX, ch.maxY, ch.maxZ)) continue;
+      chunksDrawn++;
+      if (ch.mainCount > 0 && ch.mainBuf) {
+        this._bindMeshAttribs(ch.mainBuf);
+        gl.drawArrays(gl.TRIANGLES, 0, ch.mainCount);
+        staticVertsDrawn += ch.mainCount;
+      }
+      if (dist <= maxDetailDist && ch.detailCount > 0 && ch.detailBuf) {
+        this._bindMeshAttribs(ch.detailBuf);
+        gl.drawArrays(gl.TRIANGLES, 0, ch.detailCount);
+        staticVertsDrawn += ch.detailCount;
+      }
+    }
+    this.lastRenderStats.chunksDrawn = chunksDrawn;
+    this.lastRenderStats.totalChunks = this.staticChunks.length;
+    this.lastRenderStats.staticVertsDrawn = staticVertsDrawn;
 
     // Dynamic opaque entities
     if (this.dynVertCount > 0) {

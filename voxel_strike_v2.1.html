@@ -1091,39 +1091,39 @@ html, body {
               </div>
             </div>
 
-            <div class="section-label">3. 战场地图 (8张 3D 战术图 · 点击切换预览)</div>
+            <div class="section-label">3. 战场地图 (8张 400m×400m 大型多分区 3D 战术城)</div>
             <div class="choice-row map-grid">
               <button class="choice-btn active" data-map="sandstorm" id="map-sandstorm">
-                <div class="choice-title"><span class="paint-swatch" style="background:#d9b98b"></span>沙尘前哨</div>
-                <div class="choice-desc">对称庭院 · 拱门木箱</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#d9b98b"></span>沙尘大都会</div>
+                <div class="choice-desc">400m 砂岩古城 · 7大分区</div>
               </button>
               <button class="choice-btn" data-map="skyline" id="map-skyline">
-                <div class="choice-title"><span class="paint-swatch" style="background:#38bdf8"></span>天际枢纽</div>
-                <div class="choice-desc">高空停机坪 · 摩天连廊</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#38bdf8"></span>天际都会</div>
+                <div class="choice-desc">玻璃尖塔 · 工业高架大城</div>
               </button>
               <button class="choice-btn" data-map="cargo" id="map-cargo">
-                <div class="choice-title"><span class="paint-swatch" style="background:#f59e0b"></span>集装箱码头</div>
-                <div class="choice-desc">港口巷战 · 巨型龙门吊</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#f59e0b"></span>巨型港区</div>
+                <div class="choice-desc">龙门吊仓区 · 集装箱街巷</div>
               </button>
               <button class="choice-btn" data-map="canyon" id="map-canyon">
-                <div class="choice-title"><span class="paint-swatch" style="background:#ea580c"></span>峡谷雷达站</div>
-                <div class="choice-desc">日落红岩 · 双桥与雷达塔</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#ea580c"></span>红岩峡谷基地</div>
+                <div class="choice-desc">日落雷达塔 · 立体高架群</div>
               </button>
               <button class="choice-btn" data-map="arctic" id="map-arctic">
-                <div class="choice-title"><span class="paint-swatch" style="background:#bae6fd"></span>极地科研站</div>
-                <div class="choice-desc">冰原雪地 · 橙白极地科考舱</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#bae6fd"></span>极地科考城</div>
+                <div class="choice-desc">雪原穹顶 · 极地厂房街区</div>
               </button>
               <button class="choice-btn" data-map="cyber" id="map-cyber">
-                <div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>霓虹夜市</div>
-                <div class="choice-desc">午夜赛博城 · 高架轻轨桥</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#22d3ee"></span>赛博不夜城</div>
+                <div class="choice-desc">霓虹高架 · 夜市旧城巷战</div>
               </button>
               <button class="choice-btn" data-map="temple" id="map-temple">
-                <div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>丛林神庙</div>
-                <div class="choice-desc">阶梯金字塔 · 遗迹石拱门</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#34d399"></span>丛林古城</div>
+                <div class="choice-desc">黄金神庙 · 遗迹村落高台</div>
               </button>
               <button class="choice-btn" data-map="carrier" id="map-carrier">
-                <div class="choice-title"><span class="paint-swatch" style="background:#64748b"></span>航空母舰</div>
-                <div class="choice-desc">航母甲板 · 舰岛与战机掩体</div>
+                <div class="choice-title"><span class="paint-swatch" style="background:#64748b"></span>海上要塞</div>
+                <div class="choice-desc">海上钢铁城 · 舰岛与机库</div>
               </button>
             </div>
           </div>
@@ -1571,7 +1571,7 @@ const INFANTRY_WEAPONS = {
     adsFov: 58,
     pellets: 1,
     recoil: 0.016,
-    range: 180,
+    range: 220,
     color: [0.22, 0.26, 0.32],
     accent: [0.18, 0.72, 0.92],
     barrelLen: 0.72,
@@ -1599,7 +1599,7 @@ const INFANTRY_WEAPONS = {
     pellets: 1,
     recoil: 0.046,
     boltAction: true,
-    range: 340,
+    range: 380,
     color: [0.18, 0.22, 0.20],
     accent: [0.95, 0.68, 0.16],
     barrelLen: 1.02,
@@ -1624,7 +1624,7 @@ const INFANTRY_WEAPONS = {
     adsFov: 64,
     pellets: 1,
     recoil: 0.011,
-    range: 120,
+    range: 145,
     color: [0.25, 0.27, 0.30],
     accent: [0.20, 0.85, 0.55],
     barrelLen: 0.50,
@@ -1650,7 +1650,7 @@ const INFANTRY_WEAPONS = {
     pellets: 8,
     recoil: 0.048,
     jumpImpulse: 4.2,
-    range: 48,
+    range: 54,
     color: [0.30, 0.24, 0.20],
     accent: [0.94, 0.34, 0.22],
     barrelLen: 0.68,
@@ -2747,8 +2747,9 @@ class NetworkManager {
 
 
 // ===== src/maps.js =====
-// Tactical 3D Voxel Maps inspired by Krunker.io + Vertical FPV Drone Arenas
-// 8 Maps: sandstorm, skyline, cargo, canyon, arctic, cyber, temple, carrier
+// Large-Scale 400m x 400m Human-Scale Multi-District Tactical Voxel Maps
+// 8 Themes: sandstorm, skyline, cargo, canyon, arctic, cyber, temple, carrier
+// Reference Scale: Character height = 1.85m, eye height = 1.65m, walk speed ~9.8-11.2 m/s (35-50s cross-map)
 
 const TEX = {
   SOLID: 0,
@@ -2779,14 +2780,17 @@ function makeBox(cx, bottomY, cz, w, h, d, color, tex = TEX.CONCRETE, emissive =
     tex,
     emissive,
     collidable,
+    _stamp: 0,
   };
 }
 
-// x0,z0 = ground entry edge; dir = ascending direction toward platform
+// Smooth human-scale stairs: stepH guaranteed <= 0.42m (well under 0.62m auto-step height)
+// (x0, z0) is the ground entry edge; dir is ascending direction toward the upper landing
 function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color, tex) {
-  const stepH = totalH / steps;
-  const stepL = totalLen / steps;
-  for (let i = 0; i < steps; i++) {
+  const safeSteps = Math.max(steps, Math.ceil(totalH / 0.42));
+  const stepH = totalH / safeSteps;
+  const stepL = totalLen / safeSteps;
+  for (let i = 0; i < safeSteps; i++) {
     const h = stepH * (i + 1);
     let cx = x0;
     let cz = z0;
@@ -2800,799 +2804,1231 @@ function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color
   }
 }
 
-const BOMB_COVER_THEMES = {
-  sandstorm: { primary: [0.80, 0.72, 0.56], crate: [0.76, 0.56, 0.34], tex: TEX.SANDSTONE },
-  skyline: { primary: [0.54, 0.60, 0.68], crate: [0.76, 0.58, 0.36], tex: TEX.CONCRETE },
-  cargo: { primary: [0.22, 0.48, 0.68], crate: [0.84, 0.58, 0.16], tex: TEX.METAL },
-  canyon: { primary: [0.64, 0.38, 0.26], crate: [0.52, 0.54, 0.58], tex: TEX.SANDSTONE },
-  arctic: { primary: [0.76, 0.88, 0.96], crate: [0.94, 0.42, 0.14], tex: TEX.CONCRETE },
-  cyber: { primary: [0.24, 0.30, 0.40], crate: [0.16, 0.78, 0.90], tex: TEX.METAL },
-  temple: { primary: [0.50, 0.54, 0.44], crate: [0.78, 0.64, 0.24], tex: TEX.SANDSTONE },
-  carrier: { primary: [0.42, 0.47, 0.54], crate: [0.78, 0.58, 0.34], tex: TEX.METAL },
-};
-
-function _expandMapForBomb(map, scale = 1.65) {
-  const newHalf = Math.round(map.halfSize * scale);
-  const scaleBox = (b) => {
-    const x = b.x * scale;
-    const z = b.z * scale;
-    const w = b.w * scale;
-    const d = b.d * scale;
-    return {
-      ...b,
-      x, z, w, d,
-      minX: x - w * 0.5,
-      maxX: x + w * 0.5,
-      minZ: z - d * 0.5,
-      maxZ: z + d * 0.5,
-    };
-  };
-  const scalePt = (p) => ({ ...p, x: p.x * scale, z: p.z * scale });
-
-  const boxes = map.boxes.map(scaleBox);
-  const jumpPads = map.jumpPads.map(scalePt);
-  const boostRings = map.boostRings.map(scalePt);
-  const infantrySpawns = map.infantrySpawns.map(scalePt);
-  const droneSpawns = map.droneSpawns.map(scalePt);
-  const teamSpawns = map.teamSpawns ? {
-    blue: map.teamSpawns.blue.map(scalePt),
-    red: map.teamSpawns.red.map(scalePt),
-  } : undefined;
-  const bombSites = (map.bombSites || []).map((s) => ({
-    ...s,
-    x: s.x * scale,
-    z: s.z * scale,
-    radius: 7.5,
-  }));
-
-  const allSpawns = [
-    ...infantrySpawns,
-    ...(teamSpawns ? [...teamSpawns.blue, ...teamSpawns.red] : []),
-  ];
-
-  // Safely add extra Bomb-Mode tactical cover without blocking spawns, stairs, or bomb-site centers
-  const tryAddCover = (cx, cz, w, h, d, color, tex) => {
-    const lim = newHalf - 4.5;
-    if (Math.abs(cx) + w * 0.5 > lim || Math.abs(cz) + d * 0.5 > lim) return;
-    const pad = 1.9;
-    const nMinX = cx - w * 0.5 - pad, nMaxX = cx + w * 0.5 + pad;
-    const nMinZ = cz - d * 0.5 - pad, nMaxZ = cz + d * 0.5 + pad;
-    for (const b of boxes) {
-      if (!b.collidable || b.maxY <= 0.1 || b.minY >= h + 0.5) continue;
-      if (nMaxX > b.minX && nMinX < b.maxX && nMaxZ > b.minZ && nMinZ < b.maxZ) return;
-    }
-    for (const sp of allSpawns) {
-      if (sp.x > nMinX - 1.2 && sp.x < nMaxX + 1.2 && sp.z > nMinZ - 1.2 && sp.z < nMaxZ + 1.2) return;
-    }
-    for (const s of bombSites) {
-      if (Math.hypot(cx - s.x, cz - s.z) < 3.4) return;
-    }
-    boxes.push(makeBox(cx, 0, cz, w, h, d, color, tex));
+// Wall segment with a real walk-through doorway or window opening
+// axis: 'x' (wall runs along X at fixed z) or 'z' (wall runs along Z at fixed x)
+function addWallWithOpening(boxes, cx, bottomY, cz, length, height, thick, axis, opening, color, tex) {
+  const isX = axis === 'x';
+  const pushSeg = (offset, segLen, segBottom, segH) => {
+    if (segLen <= 0.12 || segH <= 0.08) return;
+    const bx = isX ? cx + offset : cx;
+    const bz = isX ? cz : cz + offset;
+    const bw = isX ? segLen : thick;
+    const bd = isX ? thick : segLen;
+    boxes.push(makeBox(bx, segBottom, bz, bw, segH, bd, color, tex));
   };
 
-  const theme = BOMB_COVER_THEMES[map.id] || BOMB_COVER_THEMES.sandstorm;
-
-  // Bomb-site tactical cover crates near corners of each A / B zone
-  for (const site of bombSites) {
-    tryAddCover(site.x + 5.2, site.z - 4.6, 3.0, 2.3, 2.6, theme.crate, TEX.CRATE);
-    tryAddCover(site.x - 5.2, site.z + 4.6, 2.8, 2.1, 3.0, theme.crate, TEX.CRATE);
+  if (!opening) {
+    pushSeg(0, length, bottomY, height);
+    return;
   }
 
-  // Expanded lane tactical cover across the 172m x 172m battlefield
-  const laneCover = [
-    [-54, -46, 5.4, 2.5, 2.2], [54, 46, 5.4, 2.5, 2.2],
-    [-54, 46, 5.4, 2.5, 2.2], [54, -46, 5.4, 2.5, 2.2],
-    [-26, -50, 2.4, 2.4, 5.2], [26, 50, 2.4, 2.4, 5.2],
-    [-26, 50, 2.4, 2.4, 5.2], [26, -50, 2.4, 2.4, 5.2],
-    [0, -48, 7.0, 2.3, 2.2], [0, 48, 7.0, 2.3, 2.2],
-    [-58, -22, 2.6, 2.8, 6.0], [58, 22, 2.6, 2.8, 6.0],
-    [-58, 22, 2.6, 2.8, 6.0], [58, -22, 2.6, 2.8, 6.0],
-  ];
-  laneCover.forEach(([cx, cz, w, h, d], idx) => {
-    tryAddCover(cx, cz, w, h, d, idx % 2 === 0 ? theme.primary : theme.crate, idx % 2 === 0 ? theme.tex : TEX.CRATE);
+  const openW = Math.min(opening.width, length - 1.2);
+  const openOff = opening.offset || 0;
+  const sillH = opening.sill || 0;
+  const openH = Math.min(opening.height, height - sillH - 0.25);
+
+  const half = length * 0.5;
+  const oMin = openOff - openW * 0.5;
+  const oMax = openOff + openW * 0.5;
+
+  // Left & right piers
+  const leftLen = oMin - (-half);
+  const rightLen = half - oMax;
+  if (leftLen > 0.12) pushSeg(-half + leftLen * 0.5, leftLen, bottomY, height);
+  if (rightLen > 0.12) pushSeg(oMax + rightLen * 0.5, rightLen, bottomY, height);
+
+  // Sill below window (if any)
+  if (sillH > 0.08) pushSeg(openOff, openW, bottomY, sillH);
+  // Lintel above opening
+  const topY = bottomY + sillH + openH;
+  const lintelH = (bottomY + height) - topY;
+  if (lintelH > 0.08) pushSeg(openOff, openW, topY, lintelH);
+}
+
+// Real hollow, enterable multi-story human-scale building
+// Supports open doorways on any side, 2nd-floor windows, rooftop parapets with tactical gaps,
+// optional open mezzanine/balcony interior, and trim accents.
+function addEnterableBuilding(boxes, cx, cz, w, d, floorH = 3.8, stories = 1, opts = {}) {
+  const {
+    wallThick = 0.75,
+    wallCol,
+    wallTex = TEX.CONCRETE,
+    trimCol,
+    roofCol,
+    roofTex = TEX.CONCRETE,
+    doors = { n: true, s: true, e: false, w: false },
+    doorW = 3.8,
+    doorH = 3.1,
+    upperDoors = null, // { n, s, e, w } for 2nd floor bridge/balcony entries
+    windowsOnUpper = true,
+    parapet = true,
+    mezzanine = null, // 'n' | 's' | 'e' | 'w' | null (for tall open-bay halls)
+    interiorCover = true,
+  } = opts;
+
+  const halfW = w * 0.5;
+  const halfD = d * 0.5;
+  const totalH = floorH * stories;
+  const slabH = 0.42;
+
+  for (let fl = 0; fl < stories; fl++) {
+    const by = fl * floorH;
+    const isGround = fl === 0;
+    const sideSpec = isGround ? doors : (upperDoors || {});
+    const mkOpen = (side, span) => {
+      if (sideSpec[side]) {
+        return { width: Math.min(doorW, span - 2.2), height: Math.min(doorH, floorH - 0.55), sill: 0 };
+      }
+      if (!isGround && windowsOnUpper && span >= 10) {
+        return { width: Math.min(4.2, span * 0.34), height: 1.55, sill: 1.15 };
+      }
+      return null;
+    };
+
+    // North (-Z), South (+Z), West (-X), East (+X) walls
+    addWallWithOpening(boxes, cx, by, cz - halfD + wallThick * 0.5, w, floorH, wallThick, 'x', mkOpen('n', w), wallCol, wallTex);
+    addWallWithOpening(boxes, cx, by, cz + halfD - wallThick * 0.5, w, floorH, wallThick, 'x', mkOpen('s', w), wallCol, wallTex);
+    addWallWithOpening(boxes, cx - halfW + wallThick * 0.5, by, cz, d - wallThick * 2, floorH, wallThick, 'z', mkOpen('w', d - wallThick * 2), wallCol, wallTex);
+    addWallWithOpening(boxes, cx + halfW - wallThick * 0.5, by, cz, d - wallThick * 2, floorH, wallThick, 'z', mkOpen('e', d - wallThick * 2), wallCol, wallTex);
+
+    // Inter-floor slab (for 2+ story non-mezzanine buildings)
+    if (fl > 0 && !mezzanine) {
+      boxes.push(makeBox(cx, by - slabH, cz, w - wallThick * 1.6, slabH, d - wallThick * 1.6, roofCol || wallCol, roofTex));
+    }
+  }
+
+  // Optional interior mezzanine catwalk (inset 7.2m on each end so side staircases stay completely clear of all 4 door aisles!)
+  if (mezzanine && stories >= 2) {
+    const mzY = floorH;
+    if (mezzanine === 'n' || mezzanine === 's') {
+      const mzD = d * 0.34;
+      const mzW = Math.max(8, w - wallThick * 2 - 16.5);
+      const mzZ = mezzanine === 'n' ? cz - halfD + wallThick + mzD * 0.5 : cz + halfD - wallThick - mzD * 0.5;
+      boxes.push(makeBox(cx, mzY - 0.35, mzZ, mzW, 0.35, mzD, roofCol || wallCol, TEX.METAL));
+      const railZ = mezzanine === 'n' ? mzZ + mzD * 0.5 - 0.18 : mzZ - mzD * 0.5 + 0.18;
+      boxes.push(makeBox(cx, mzY, railZ, mzW * 0.72, 1.0, 0.25, trimCol || wallCol, TEX.METAL));
+    } else {
+      const mzW = w * 0.34;
+      const mzD = Math.max(8, d - wallThick * 2 - 16.5);
+      const mzX = mezzanine === 'w' ? cx - halfW + wallThick + mzW * 0.5 : cx + halfW - wallThick - mzW * 0.5;
+      boxes.push(makeBox(mzX, mzY - 0.35, cz, mzW, 0.35, mzD, roofCol || wallCol, TEX.METAL));
+      const railX = mezzanine === 'w' ? mzX + mzW * 0.5 - 0.18 : mzX - mzW * 0.5 + 0.18;
+      boxes.push(makeBox(railX, mzY, cz, 0.25, 1.0, mzD * 0.72, trimCol || wallCol, TEX.METAL));
+    }
+  }
+
+  // Solid walkable roof slab
+  boxes.push(makeBox(cx, totalH - slabH, cz, w, slabH, d, roofCol || wallCol, roofTex));
+
+  // Decorative accent trim band near roofline
+  if (trimCol) {
+    boxes.push(makeBox(cx, totalH - 0.55, cz - halfD - 0.08, w + 0.3, 0.45, 0.18, trimCol, TEX.SOLID, 0.12, false));
+    boxes.push(makeBox(cx, totalH - 0.55, cz + halfD + 0.08, w + 0.3, 0.45, 0.18, trimCol, TEX.SOLID, 0.12, false));
+  }
+
+  // Rooftop tactical parapet: center shield + corner piers, leaving wide open stair-entry gaps around ±0.28*span
+  if (parapet) {
+    const pH = 1.05;
+    const pT = 0.55;
+    const addBrokenParapet = (px, pz, len, axis) => {
+      const isX = axis === 'x';
+      const seg = (off, segL) => {
+        if (segL < 0.8) return;
+        const bx = isX ? px + off : px;
+        const bz = isX ? pz : pz + off;
+        boxes.push(makeBox(bx, totalH, bz, isX ? segL : pT, pH, isX ? pT : segL, wallCol, wallTex));
+      };
+      if (len < 13) {
+        // Short roof edge: two corner piers leaving open center
+        seg(-len * 0.36, len * 0.28);
+        seg(len * 0.36, len * 0.28);
+      } else {
+        // Standard/large roof edge: corner piers + center cover, open around ±0.28*len for stairs
+        seg(-len * 0.45, len * 0.10);
+        seg(0, len * 0.28);
+        seg(len * 0.45, len * 0.10);
+      }
+    };
+    addBrokenParapet(cx, cz - halfD + pT * 0.5, w, 'x');
+    addBrokenParapet(cx, cz + halfD - pT * 0.5, w, 'x');
+    addBrokenParapet(cx - halfW + pT * 0.5, cz, d - pT * 2, 'z');
+    addBrokenParapet(cx + halfW - pT * 0.5, cz, d - pT * 2, 'z');
+  }
+
+  // Interior tactical cover (carefully offset from center doorways so rooms never snag!)
+  if (interiorCover && w >= 14 && d >= 12) {
+    const ox = Math.min(w * 0.24, 5.2);
+    const oz = Math.min(d * 0.22, 4.2);
+    boxes.push(makeBox(cx - ox, 0, cz - oz, 2.2, 1.45, 2.2, trimCol || [0.74, 0.56, 0.34], TEX.CRATE));
+    boxes.push(makeBox(cx + ox, 0, cz + oz, 2.2, 1.45, 2.2, trimCol || [0.74, 0.56, 0.34], TEX.CRATE));
+  }
+}
+
+// Low-poly voxel vehicle cover (car / van / truck / bus) — 3 to 4 boxes total
+function addVehicle(boxes, cx, bottomY, cz, orient, kind, bodyCol, accentCol) {
+  const isX = orient === 'x';
+  const dim = (len, wid) => (isX ? [len, wid] : [wid, len]);
+  if (kind === 'car') {
+    const [lw, ld] = dim(4.8, 2.2);
+    const [cw, cd] = dim(2.4, 2.0);
+    boxes.push(makeBox(cx, bottomY + 0.28, cz, lw, 0.92, ld, bodyCol, TEX.METAL));
+    boxes.push(makeBox(cx, bottomY + 1.20, cz, cw, 0.72, cd, [0.22, 0.32, 0.42], TEX.GLASS, 0.08));
+  } else if (kind === 'van') {
+    const [lw, ld] = dim(5.8, 2.4);
+    const [cw, cd] = dim(4.2, 2.25);
+    boxes.push(makeBox(cx, bottomY + 0.30, cz, lw, 1.05, ld, bodyCol, TEX.METAL));
+    boxes.push(makeBox(cx - (isX ? 0.55 : 0), bottomY + 1.35, cz - (isX ? 0 : 0.55), cw, 1.05, cd, accentCol || bodyCol, TEX.CONCRETE));
+  } else if (kind === 'truck') {
+    const [bw, bd] = dim(8.6, 2.8);
+    const [cabW, cabD] = dim(2.4, 2.6);
+    const [cargoW, cargoD] = dim(5.8, 2.7);
+    boxes.push(makeBox(cx, bottomY + 0.35, cz, bw, 0.75, bd, [0.22, 0.25, 0.29], TEX.METAL));
+    boxes.push(makeBox(cx + (isX ? 2.9 : 0), bottomY + 1.1, cz + (isX ? 0 : 2.9), cabW, 1.65, cabD, accentCol || bodyCol, TEX.METAL));
+    boxes.push(makeBox(cx - (isX ? 1.3 : 0), bottomY + 1.1, cz - (isX ? 0 : 1.3), cargoW, 2.2, cargoD, bodyCol, TEX.CONCRETE));
+  } else {
+    // Transit bus
+    const [lw, ld] = dim(11.0, 2.9);
+    boxes.push(makeBox(cx, bottomY + 0.35, cz, lw, 1.25, ld, bodyCol, TEX.METAL));
+    boxes.push(makeBox(cx, bottomY + 1.60, cz, lw - 0.3, 1.35, ld - 0.15, accentCol || [0.24, 0.48, 0.68], TEX.GLASS, 0.10));
+  }
+}
+
+// Low-poly voxel tree (trunk + 2 canopy blocks)
+function addTree(boxes, cx, cz, trunkCol, leafCol) {
+  boxes.push(makeBox(cx, 0, cz, 1.1, 4.8, 1.1, trunkCol, TEX.CRATE));
+  boxes.push(makeBox(cx, 4.2, cz, 5.0, 2.6, 5.0, leafCol, TEX.CONCRETE));
+  boxes.push(makeBox(cx, 6.8, cz, 3.2, 1.8, 3.2, leafCol, TEX.CONCRETE));
+}
+
+// Shipping container (human-scale 9.6m x 3.2m x 3.4m)
+function addContainer(boxes, cx, bottomY, cz, orient, color) {
+  const w = orient === 'x' ? 9.6 : 3.4;
+  const d = orient === 'x' ? 3.4 : 9.6;
+  boxes.push(makeBox(cx, bottomY, cz, w, 3.2, d, color, TEX.METAL));
+}
+
+// Uniform 2D Spatial Hash Grid for O(1) collision & fast 2D DDA raycasting across 400m x 400m
+function buildSpatialGrid(boxes, halfSize, cellSize = 16) {
+  const minBound = -halfSize - 16;
+  const maxBound = halfSize + 16;
+  const cols = Math.ceil((maxBound - minBound) / cellSize);
+  const rows = cols;
+  const cells = new Array(cols * rows);
+  for (let i = 0; i < cells.length; i++) cells[i] = [];
+
+  const collidables = [];
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (!b.collidable) continue;
+    collidables.push(b);
+    const c0 = Math.max(0, Math.min(cols - 1, Math.floor((b.minX - minBound) / cellSize)));
+    const c1 = Math.max(0, Math.min(cols - 1, Math.floor((b.maxX - minBound) / cellSize)));
+    const r0 = Math.max(0, Math.min(rows - 1, Math.floor((b.minZ - minBound) / cellSize)));
+    const r1 = Math.max(0, Math.min(rows - 1, Math.floor((b.maxZ - minBound) / cellSize)));
+    for (let r = r0; r <= r1; r++) {
+      const rowOff = r * cols;
+      for (let c = c0; c <= c1; c++) {
+        cells[rowOff + c].push(b);
+      }
+    }
+  }
+
+  return { minBound, cellSize, cols, rows, cells, collidables };
+}
+
+// ===== 8 DISTINCT ARCHITECTURAL THEMES =====
+const MAP_THEMES = {
+  sandstorm: {
+    id: 'sandstorm',
+    name: '沙尘大都会 Sandstorm City',
+    landmarkStyle: 'minaret',
+    skyTop: [0.24, 0.56, 0.90],
+    skyHorizon: [0.92, 0.85, 0.72],
+    fogColor: [0.87, 0.80, 0.68],
+    fogNear: 125,
+    fogFar: 325,
+    sunDir: [0.60, 0.78, 0.35],
+    ground: [0.76, 0.69, 0.56],
+    groundTex: TEX.SANDSTONE,
+    road: [0.30, 0.31, 0.34],
+    sidewalk: [0.68, 0.64, 0.56],
+    wallMain: [0.85, 0.76, 0.58],
+    wallSec: [0.76, 0.66, 0.50],
+    wallTex: TEX.SANDSTONE,
+    indWall: [0.58, 0.56, 0.52],
+    whWall: [0.64, 0.56, 0.44],
+    resWall: [0.88, 0.79, 0.62],
+    alleyWall: [0.80, 0.68, 0.50],
+    overpass: [0.56, 0.54, 0.50],
+    roof: [0.66, 0.60, 0.50],
+    accent1: [0.92, 0.62, 0.18],
+    accent2: [0.18, 0.62, 0.78],
+    accent3: [0.82, 0.32, 0.22],
+    crate: [0.76, 0.56, 0.34],
+    foliage: [0.36, 0.52, 0.26],
+    trunk: [0.46, 0.32, 0.20],
+    perimeter: [0.72, 0.62, 0.46],
+    emissiveAccent: 0.18,
+  },
+  skyline: {
+    id: 'skyline',
+    name: '天际都会 Skyline Metro',
+    landmarkStyle: 'spire',
+    skyTop: [0.20, 0.48, 0.84],
+    skyHorizon: [0.72, 0.85, 0.96],
+    fogColor: [0.68, 0.80, 0.92],
+    fogNear: 130,
+    fogFar: 340,
+    sunDir: [0.52, 0.78, 0.34],
+    ground: [0.40, 0.44, 0.50],
+    groundTex: TEX.TILE,
+    road: [0.22, 0.25, 0.30],
+    sidewalk: [0.58, 0.62, 0.68],
+    wallMain: [0.68, 0.74, 0.80],
+    wallSec: [0.52, 0.58, 0.66],
+    wallTex: TEX.CONCRETE,
+    indWall: [0.44, 0.50, 0.56],
+    whWall: [0.48, 0.54, 0.62],
+    resWall: [0.74, 0.78, 0.84],
+    alleyWall: [0.58, 0.64, 0.70],
+    overpass: [0.46, 0.52, 0.60],
+    roof: [0.38, 0.43, 0.50],
+    accent1: [0.18, 0.78, 0.96],
+    accent2: [0.96, 0.74, 0.18],
+    accent3: [0.90, 0.32, 0.26],
+    crate: [0.74, 0.58, 0.36],
+    foliage: [0.22, 0.54, 0.32],
+    trunk: [0.40, 0.30, 0.22],
+    perimeter: [0.48, 0.54, 0.62],
+    emissiveAccent: 0.30,
+  },
+  cargo: {
+    id: 'cargo',
+    name: '巨型港区 Cargo Port',
+    landmarkStyle: 'crane_hub',
+    skyTop: [0.18, 0.42, 0.68],
+    skyHorizon: [0.76, 0.84, 0.90],
+    fogColor: [0.72, 0.80, 0.86],
+    fogNear: 125,
+    fogFar: 330,
+    sunDir: [0.46, 0.80, -0.38],
+    ground: [0.36, 0.40, 0.44],
+    groundTex: TEX.TILE,
+    road: [0.24, 0.27, 0.31],
+    sidewalk: [0.50, 0.54, 0.58],
+    wallMain: [0.48, 0.54, 0.60],
+    wallSec: [0.36, 0.42, 0.48],
+    wallTex: TEX.METAL,
+    indWall: [0.42, 0.48, 0.54],
+    whWall: [0.22, 0.44, 0.66],
+    resWall: [0.62, 0.66, 0.70],
+    alleyWall: [0.54, 0.48, 0.42],
+    overpass: [0.44, 0.48, 0.54],
+    roof: [0.34, 0.38, 0.44],
+    accent1: [0.94, 0.72, 0.16],
+    accent2: [0.78, 0.24, 0.20],
+    accent3: [0.16, 0.58, 0.54],
+    crate: [0.80, 0.58, 0.32],
+    foliage: [0.28, 0.48, 0.30],
+    trunk: [0.40, 0.28, 0.18],
+    perimeter: [0.40, 0.46, 0.52],
+    emissiveAccent: 0.20,
+  },
+  canyon: {
+    id: 'canyon',
+    name: '红岩峡谷基地 Canyon Base',
+    landmarkStyle: 'radar',
+    skyTop: [0.32, 0.36, 0.62],
+    skyHorizon: [0.96, 0.66, 0.44],
+    fogColor: [0.90, 0.64, 0.46],
+    fogNear: 120,
+    fogFar: 320,
+    sunDir: [0.72, 0.46, 0.52],
+    ground: [0.70, 0.46, 0.30],
+    groundTex: TEX.SANDSTONE,
+    road: [0.34, 0.30, 0.28],
+    sidewalk: [0.62, 0.44, 0.32],
+    wallMain: [0.72, 0.42, 0.28],
+    wallSec: [0.54, 0.34, 0.24],
+    wallTex: TEX.SANDSTONE,
+    indWall: [0.48, 0.50, 0.54],
+    whWall: [0.52, 0.46, 0.42],
+    resWall: [0.76, 0.52, 0.38],
+    alleyWall: [0.66, 0.40, 0.28],
+    overpass: [0.46, 0.48, 0.52],
+    roof: [0.50, 0.42, 0.38],
+    accent1: [1.0, 0.52, 0.16],
+    accent2: [0.24, 0.72, 0.86],
+    accent3: [0.84, 0.30, 0.22],
+    crate: [0.76, 0.54, 0.32],
+    foliage: [0.38, 0.48, 0.24],
+    trunk: [0.44, 0.28, 0.18],
+    perimeter: [0.64, 0.36, 0.24],
+    emissiveAccent: 0.24,
+  },
+  arctic: {
+    id: 'arctic',
+    name: '极地科考城 Arctic Outpost',
+    landmarkStyle: 'polar_dome',
+    skyTop: [0.32, 0.60, 0.88],
+    skyHorizon: [0.88, 0.94, 0.99],
+    fogColor: [0.84, 0.91, 0.97],
+    fogNear: 120,
+    fogFar: 315,
+    sunDir: [0.48, 0.72, 0.50],
+    ground: [0.86, 0.92, 0.97],
+    groundTex: TEX.TILE,
+    road: [0.36, 0.44, 0.52],
+    sidewalk: [0.72, 0.82, 0.90],
+    wallMain: [0.86, 0.90, 0.94],
+    wallSec: [0.64, 0.82, 0.94],
+    wallTex: TEX.CONCRETE,
+    indWall: [0.46, 0.54, 0.64],
+    whWall: [0.78, 0.84, 0.90],
+    resWall: [0.84, 0.88, 0.92],
+    alleyWall: [0.68, 0.80, 0.90],
+    overpass: [0.38, 0.46, 0.56],
+    roof: [0.62, 0.76, 0.88],
+    accent1: [0.95, 0.42, 0.14],
+    accent2: [0.22, 0.86, 0.98],
+    accent3: [0.96, 0.76, 0.18],
+    crate: [0.92, 0.46, 0.18],
+    foliage: [0.22, 0.44, 0.38],
+    trunk: [0.36, 0.28, 0.24],
+    perimeter: [0.62, 0.80, 0.94],
+    emissiveAccent: 0.26,
+  },
+  cyber: {
+    id: 'cyber',
+    name: '赛博不夜城 Cyber Metropolis',
+    landmarkStyle: 'neon_spire',
+    skyTop: [0.05, 0.10, 0.20],
+    skyHorizon: [0.12, 0.22, 0.36],
+    fogColor: [0.10, 0.18, 0.30],
+    fogNear: 115,
+    fogFar: 310,
+    sunDir: [0.35, 0.85, 0.40],
+    ground: [0.15, 0.18, 0.24],
+    groundTex: TEX.TILE,
+    road: [0.11, 0.13, 0.18],
+    sidewalk: [0.22, 0.26, 0.34],
+    wallMain: [0.22, 0.26, 0.35],
+    wallSec: [0.18, 0.22, 0.30],
+    wallTex: TEX.CONCRETE,
+    indWall: [0.20, 0.24, 0.32],
+    whWall: [0.24, 0.28, 0.38],
+    resWall: [0.26, 0.30, 0.40],
+    alleyWall: [0.20, 0.24, 0.34],
+    overpass: [0.26, 0.32, 0.42],
+    roof: [0.18, 0.22, 0.30],
+    accent1: [0.14, 0.92, 0.98],
+    accent2: [0.98, 0.28, 0.42],
+    accent3: [1.0, 0.68, 0.16],
+    crate: [0.24, 0.66, 0.78],
+    foliage: [0.16, 0.56, 0.52],
+    trunk: [0.26, 0.22, 0.28],
+    perimeter: [0.16, 0.20, 0.28],
+    emissiveAccent: 0.82,
+  },
+  temple: {
+    id: 'temple',
+    name: '丛林古城 Jungle Ruins',
+    landmarkStyle: 'ziggurat',
+    skyTop: [0.22, 0.56, 0.62],
+    skyHorizon: [0.76, 0.88, 0.78],
+    fogColor: [0.68, 0.82, 0.72],
+    fogNear: 118,
+    fogFar: 315,
+    sunDir: [0.55, 0.78, 0.30],
+    ground: [0.30, 0.46, 0.28],
+    groundTex: TEX.TILE,
+    road: [0.44, 0.46, 0.38],
+    sidewalk: [0.54, 0.56, 0.46],
+    wallMain: [0.56, 0.58, 0.48],
+    wallSec: [0.44, 0.48, 0.38],
+    wallTex: TEX.SANDSTONE,
+    indWall: [0.48, 0.50, 0.42],
+    whWall: [0.52, 0.54, 0.44],
+    resWall: [0.60, 0.60, 0.48],
+    alleyWall: [0.50, 0.52, 0.42],
+    overpass: [0.46, 0.48, 0.40],
+    roof: [0.42, 0.48, 0.36],
+    accent1: [0.94, 0.76, 0.22],
+    accent2: [0.18, 0.80, 0.58],
+    accent3: [0.84, 0.42, 0.20],
+    crate: [0.68, 0.52, 0.30],
+    foliage: [0.18, 0.52, 0.24],
+    trunk: [0.42, 0.28, 0.16],
+    perimeter: [0.38, 0.44, 0.34],
+    emissiveAccent: 0.28,
+  },
+  carrier: {
+    id: 'carrier',
+    name: '海上要塞 Naval Fortress',
+    landmarkStyle: 'island',
+    skyTop: [0.16, 0.46, 0.84],
+    skyHorizon: [0.68, 0.86, 0.96],
+    fogColor: [0.64, 0.82, 0.94],
+    fogNear: 135,
+    fogFar: 350,
+    sunDir: [0.50, 0.82, -0.28],
+    ground: [0.28, 0.32, 0.38],
+    groundTex: TEX.TILE,
+    road: [0.20, 0.23, 0.28],
+    sidewalk: [0.42, 0.47, 0.54],
+    wallMain: [0.46, 0.52, 0.58],
+    wallSec: [0.36, 0.41, 0.48],
+    wallTex: TEX.METAL,
+    indWall: [0.40, 0.46, 0.52],
+    whWall: [0.44, 0.50, 0.56],
+    resWall: [0.54, 0.60, 0.66],
+    alleyWall: [0.42, 0.48, 0.54],
+    overpass: [0.38, 0.44, 0.50],
+    roof: [0.32, 0.36, 0.42],
+    accent1: [0.96, 0.82, 0.22],
+    accent2: [0.22, 0.84, 0.98],
+    accent3: [0.92, 0.34, 0.22],
+    crate: [0.76, 0.58, 0.34],
+    foliage: [0.28, 0.50, 0.36],
+    trunk: [0.38, 0.30, 0.22],
+    perimeter: [0.34, 0.40, 0.48],
+    emissiveAccent: 0.28,
+  },
+};
+
+function _buildCentralLandmark(boxes, t) {
+  const em = t.emissiveAccent;
+
+  // Elevated Central Plaza Podium (26m x 26m at y = 3.6m) with 4 cardinal wide stairs
+  boxes.push(makeBox(0, 0, 0, 26, 3.6, 26, t.wallSec, t.wallTex));
+  boxes.push(makeBox(0, 3.6, 0, 22, 0.14, 22, t.accent1, TEX.HAZARD, 0.10, false));
+  boxes.push(makeBox(0, 3.66, 0, 20, 0.14, 20, t.roof, TEX.TILE, 0, false));
+
+  // 4 wide staircases ascending the central plaza podium (N/S/E/W)
+  addStairs(boxes, 0, 0, 21.5, 5.2, 3.6, 8.5, '-z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, 0, 0, -21.5, 5.2, 3.6, 8.5, '+z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, 21.5, 0, 0, 5.2, 3.6, 8.5, '-x', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, -21.5, 0, 0, 5.2, 3.6, 8.5, '+x', 9, t.overpass, TEX.CONCRETE);
+
+  // Corner chest-high cover blocks on the central deck
+  [[-9.5, -9.5], [9.5, -9.5], [-9.5, 9.5], [9.5, 9.5]].forEach(([px, pz]) => {
+    boxes.push(makeBox(px, 3.6, pz, 2.8, 1.35, 2.8, t.wallMain, t.wallTex));
   });
 
+  // Towering theme-specific centerpiece landmark (visible from across the 400m city!)
+  const style = t.landmarkStyle;
+  if (style === 'ziggurat') {
+    boxes.push(makeBox(0, 3.6, 0, 14, 3.2, 14, t.wallMain, TEX.SANDSTONE));
+    boxes.push(makeBox(0, 6.8, 0, 9.5, 3.2, 9.5, t.wallSec, TEX.SANDSTONE));
+    boxes.push(makeBox(0, 10.0, 0, 6.0, 1.4, 6.0, t.accent1, TEX.SOLID, 0.35));
+    [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]].forEach(([px, pz]) => {
+      boxes.push(makeBox(px, 11.4, pz, 1.1, 8.5, 1.1, t.wallMain, TEX.SANDSTONE));
+    });
+    boxes.push(makeBox(0, 19.9, 0, 7.2, 1.6, 7.2, t.accent1, TEX.SANDSTONE, 0.25));
+    boxes.push(makeBox(0, 21.5, 0, 2.4, 8.0, 2.4, t.accent2, TEX.SOLID, 0.85));
+  } else if (style === 'polar_dome') {
+    boxes.push(makeBox(0, 3.6, 0, 11, 5.5, 11, t.wallMain, TEX.CONCRETE));
+    boxes.push(makeBox(0, 9.1, 0, 11.4, 1.2, 11.4, t.accent1, TEX.SOLID, 0.22, false));
+    boxes.push(makeBox(0, 10.3, 0, 8.4, 5.5, 8.4, t.accent2, TEX.GLASS, 0.35));
+    boxes.push(makeBox(0, 15.8, 0, 9.0, 1.2, 9.0, t.overpass, TEX.METAL));
+    boxes.push(makeBox(0, 17.0, 0, 2.0, 15.0, 2.0, t.accent1, TEX.METAL));
+    boxes.push(makeBox(0, 32.0, 0, 3.0, 2.0, 3.0, t.accent2, TEX.SOLID, 0.95));
+  } else if (style === 'radar') {
+    boxes.push(makeBox(0, 3.6, 0, 9.5, 6.5, 9.5, t.indWall, TEX.CONCRETE));
+    boxes.push(makeBox(0, 10.1, 0, 5.2, 16.0, 5.2, t.overpass, TEX.METAL));
+    boxes.push(makeBox(0, 25.0, 0, 14.5, 6.8, 1.8, [0.92, 0.94, 0.96], TEX.GLASS, 0.35));
+    boxes.push(makeBox(0, 28.4, 0, 2.8, 3.2, 2.8, t.accent1, TEX.SOLID, 0.95));
+  } else if (style === 'crane_hub') {
+    [[-7.5, -7.5], [7.5, -7.5], [-7.5, 7.5], [7.5, 7.5]].forEach(([px, pz]) => {
+      boxes.push(makeBox(px, 3.6, pz, 2.2, 24, 2.2, t.accent1, TEX.HAZARD));
+    });
+    boxes.push(makeBox(0, 25.6, -7.5, 17.5, 2.6, 2.6, t.accent1, TEX.METAL));
+    boxes.push(makeBox(0, 25.6, 7.5, 17.5, 2.6, 2.6, t.accent1, TEX.METAL));
+    boxes.push(makeBox(0, 21.0, 0, 8.0, 5.0, 8.0, t.accent2, TEX.GLASS, 0.30));
+    boxes.push(makeBox(0, 28.2, 0, 2.2, 7.5, 2.2, t.accent3, TEX.SOLID, 0.85));
+  } else if (style === 'island') {
+    boxes.push(makeBox(0, 3.6, 0, 10, 10, 16, t.wallMain, TEX.METAL));
+    boxes.push(makeBox(0, 13.6, -1, 8.5, 7.0, 12, t.wallSec, TEX.METAL));
+    boxes.push(makeBox(0, 16.0, -1, 9.0, 2.6, 9.0, t.accent2, TEX.GLASS, 0.55, false));
+    boxes.push(makeBox(0, 20.6, -2, 3.0, 13.5, 3.0, t.overpass, TEX.METAL));
+    boxes.push(makeBox(0, 28.0, -2, 11.5, 1.6, 1.4, [0.92, 0.94, 0.96], TEX.SOLID, 0.35));
+    boxes.push(makeBox(0, 34.1, -2, 2.2, 2.0, 2.2, t.accent3, TEX.SOLID, 0.95));
+  } else if (style === 'neon_spire' || style === 'spire') {
+    [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([px, pz]) => {
+      boxes.push(makeBox(px, 3.6, pz, 2.4, 26, 2.4, t.wallMain, TEX.CONCRETE));
+    });
+    boxes.push(makeBox(0, 27.6, -6.5, 15.5, 2.4, 2.4, t.accent1, TEX.GLASS, Math.max(0.45, em)));
+    boxes.push(makeBox(0, 27.6, 6.5, 15.5, 2.4, 2.4, t.accent1, TEX.GLASS, Math.max(0.45, em)));
+    boxes.push(makeBox(-6.5, 27.6, 0, 2.4, 2.4, 11.0, t.accent2, TEX.GLASS, Math.max(0.45, em)));
+    boxes.push(makeBox(6.5, 27.6, 0, 2.4, 2.4, 11.0, t.accent2, TEX.GLASS, Math.max(0.45, em)));
+    boxes.push(makeBox(0, 3.6, 0, 5.4, 30.0, 5.4, t.wallSec, TEX.METAL));
+    boxes.push(makeBox(0, 33.6, 0, 3.4, 4.5, 3.4, t.accent1, TEX.SOLID, 0.95));
+  } else {
+    // Minaret / Sandstone Clock Spire (Sandstorm)
+    boxes.push(makeBox(0, 3.6, 0, 9.6, 12.0, 9.6, t.wallMain, TEX.SANDSTONE));
+    boxes.push(makeBox(0, 15.6, 0, 10.6, 1.4, 10.6, t.accent1, TEX.SANDSTONE, 0.15));
+    boxes.push(makeBox(0, 17.0, 0, 7.2, 11.0, 7.2, t.wallSec, TEX.SANDSTONE));
+    boxes.push(makeBox(0, 21.0, 0, 7.6, 3.2, 3.2, t.accent2, TEX.GLASS, 0.45, false));
+    boxes.push(makeBox(0, 21.0, 0, 3.2, 3.2, 7.6, t.accent2, TEX.GLASS, 0.45, false));
+    boxes.push(makeBox(0, 28.0, 0, 8.2, 1.2, 8.2, t.accent1, TEX.SOLID, 0.25));
+    boxes.push(makeBox(0, 29.2, 0, 3.6, 6.5, 3.6, t.wallMain, TEX.SANDSTONE));
+    boxes.push(makeBox(0, 35.7, 0, 2.0, 2.2, 2.0, t.accent1, TEX.SOLID, 0.85));
+  }
+
+  // 4 Corner Plaza Pavilions & Sightline Breakers (forming distinct courtyard lanes around the podium)
+  [
+    [-34, -34, 'se'], [34, -34, 'sw'], [-34, 34, 'ne'], [34, 34, 'nw'],
+  ].forEach(([px, pz, corner]) => {
+    addEnterableBuilding(boxes, px, pz, 14, 14, 3.8, 1, {
+      wallCol: t.wallMain,
+      wallTex: t.wallTex,
+      trimCol: t.accent1,
+      roofCol: t.roof,
+      doors: { n: true, s: true, e: false, w: false },
+      doorW: 4.2,
+      doorH: 3.1,
+      parapet: true,
+      interiorCover: false,
+    });
+    // Stairs onto pavilion roof from the plaza-facing side (aligned with open parapet gap, clear of N/S doors)
+    const sx = corner.includes('e') ? px + 7 + 5.8 : px - 7 - 5.8;
+    const sDir = corner.includes('e') ? '-x' : '+x';
+    const sz = pz + (pz < 0 ? 3.8 : -3.8);
+    addStairs(boxes, sx, 0, sz, 3.0, 3.8, 5.8, sDir, 9, t.overpass, TEX.METAL);
+    // Low planter cover outside each pavilion
+    boxes.push(makeBox(px * 0.56, 0, pz * 0.56, 4.6, 1.25, 2.2, t.wallSec, t.wallTex));
+  });
+
+  // Mid-avenue plaza entrance chicanes (prevent cross-map spawn sniping through x=0 or z=0)
+  boxes.push(makeBox(0, 0, -45, 7.5, 2.4, 2.2, t.wallSec, TEX.CONCRETE));
+  boxes.push(makeBox(0, 0, 45, 7.5, 2.4, 2.2, t.wallSec, TEX.CONCRETE));
+  boxes.push(makeBox(-45, 0, 0, 2.2, 2.4, 7.5, t.wallSec, TEX.CONCRETE));
+  boxes.push(makeBox(45, 0, 0, 2.2, 2.4, 7.5, t.wallSec, TEX.CONCRETE));
+}
+
+function _buildIndustrialDistrict(boxes, t) {
+  // NORTHWEST SECTOR: x in [-196, -66], z in [-196, -66]
+  // Landmark: Twin tall industrial smokestacks with beacon tips
+  [[-168, -170], [-146, -172]].forEach(([sx, sz]) => {
+    boxes.push(makeBox(sx, 0, sz, 7.0, 5.0, 7.0, t.indWall, TEX.CONCRETE));
+    boxes.push(makeBox(sx, 5.0, sz, 4.4, 21.0, 4.4, t.wallSec, TEX.METAL));
+    boxes.push(makeBox(sx, 19.5, sz, 4.7, 2.4, 4.7, t.accent1, TEX.HAZARD, 0.25, false));
+    boxes.push(makeBox(sx, 26.0, sz, 2.6, 1.6, 2.6, t.accent3, TEX.SOLID, 0.90));
+  });
+
+  // Main Enterable 2-Level Factory Hall at (-100, -104) — 36m x 26m with interior mezzanine & rooftop access!
+  addEnterableBuilding(boxes, -100, -104, 36, 26, 4.0, 2, {
+    wallCol: t.indWall,
+    wallTex: TEX.CONCRETE,
+    trimCol: t.accent1,
+    roofCol: t.roof,
+    roofTex: TEX.METAL,
+    doors: { n: true, s: true, e: true, w: true },
+    doorW: 5.2,
+    doorH: 3.4,
+    upperDoors: { e: true, w: true },
+    windowsOnUpper: true,
+    parapet: true,
+    mezzanine: 'n',
+    interiorCover: true,
+  });
+  // Dual interior side stairs flush to factory mezzanine ends (x = -109.0 / -91.0, z = -111.83) with 2m wall landing!
+  addStairs(boxes, -115.2, 0, -111.83, 3.2, 4.0, 6.2, '+x', 10, t.overpass, TEX.METAL);
+  addStairs(boxes, -84.8, 0, -111.83, 3.2, 4.0, 6.2, '-x', 10, t.overpass, TEX.METAL);
+  // Exterior stairs onto factory roof (y = 8.0m) — offset cleanly from doorways & aligned with open parapet gaps!
+  addStairs(boxes, -110, 0, -130.5, 3.8, 8.0, 13.5, '+z', 20, t.overpass, TEX.METAL);
+  addStairs(boxes, -68.5, 0, -96.5, 3.8, 8.0, 13.5, '-x', 20, t.overpass, TEX.METAL);
+
+  // Secondary Foundry Workshop at (-162, -104) — 26m x 24m hollow enterable hall
+  addEnterableBuilding(boxes, -162, -104, 26, 24, 3.8, 1, {
+    wallCol: t.indWall,
+    wallTex: TEX.METAL,
+    trimCol: t.accent2,
+    roofCol: t.roof,
+    doors: { n: true, s: true, e: true, w: true },
+    doorW: 4.6,
+    doorH: 3.2,
+    parapet: true,
+    interiorCover: true,
+  });
+  addStairs(boxes, -169.5, 0, -85.5, 3.4, 3.8, 6.5, '-z', 10, t.overpass, TEX.METAL);
+  addStairs(boxes, -154.5, 0, -122.5, 3.4, 3.8, 6.5, '+z', 10, t.overpass, TEX.METAL);
+
+  // Chemical Silo & Pipe Yard at (-100, -164)
+  [[-116, -162], [-100, -162], [-84, -162]].forEach(([tx, tz], i) => {
+    boxes.push(makeBox(tx, 0, tz, 6.5, 8.5, 6.5, i === 1 ? t.accent1 : t.wallSec, TEX.METAL));
+    boxes.push(makeBox(tx, 8.5, tz, 7.0, 0.7, 7.0, t.overpass, TEX.METAL));
+  });
+  // Overhead industrial pipeline connecting silos (visual landmark + drone obstacle, high clearance y = 6.2m)
+  boxes.push(makeBox(-100, 6.2, -162, 42, 1.4, 1.8, t.accent1, TEX.HAZARD));
+  boxes.push(makeBox(-132, 0, -148, 8.0, 2.6, 3.2, t.crate, TEX.CRATE));
+
+  // Vehicles & street cover in Industrial Zone
+  addVehicle(boxes, -130, 0, -104, 'z', 'truck', t.accent2, t.accent1);
+  addVehicle(boxes, -82, 0, -140, 'x', 'truck', t.wallSec, t.accent1);
+  addVehicle(boxes, -158, 0, -144, 'x', 'van', t.wallMain, t.accent3);
+  boxes.push(makeBox(-142, 0, -76, 5.5, 1.35, 1.6, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(-76, 0, -76, 4.2, 2.2, 4.2, t.crate, TEX.CRATE));
+}
+
+function _buildWarehouseDistrict(boxes, t) {
+  // NORTHEAST SECTOR: x in [+66, +196], z in [-196, -66]
+  // Iconic Giant Yellow/Accent Gantry Crane spanning the Logistics Yard (landmark!)
+  boxes.push(makeBox(92, 0, -156, 3.6, 22, 3.6, t.accent1, TEX.HAZARD));
+  boxes.push(makeBox(166, 0, -156, 3.6, 22, 3.6, t.accent1, TEX.HAZARD));
+  boxes.push(makeBox(129, 19.6, -156, 78, 2.6, 3.4, t.accent1, TEX.METAL));
+  boxes.push(makeBox(132, 15.6, -156, 5.4, 4.0, 4.6, t.accent2, TEX.GLASS, 0.22));
+
+  // Warehouse Alpha at (+98, -102) — 32m x 24m, 2-level enterable warehouse with mezzanine!
+  addEnterableBuilding(boxes, 98, -102, 32, 24, 3.8, 2, {
+    wallCol: t.whWall,
+    wallTex: TEX.METAL,
+    trimCol: t.accent1,
+    roofCol: t.roof,
+    doors: { n: true, s: true, e: true, w: true },
+    doorW: 5.0,
+    doorH: 3.3,
+    upperDoors: { e: true, w: true },
+    windowsOnUpper: true,
+    parapet: true,
+    mezzanine: 's',
+    interiorCover: true,
+  });
+  addStairs(boxes, 84.8, 0, -94.83, 3.2, 3.8, 6.2, '+x', 10, t.overpass, TEX.METAL);
+  addStairs(boxes, 111.2, 0, -94.83, 3.2, 3.8, 6.2, '-x', 10, t.overpass, TEX.METAL);
+  // Roof access stairs (North + West — offset cleanly from doors & aligned with roof parapet gaps!)
+  addStairs(boxes, 107, 0, -127.5, 3.8, 7.6, 13.5, '+z', 19, t.overpass, TEX.METAL);
+  addStairs(boxes, 68.5, 0, -95.0, 3.8, 7.6, 13.5, '+x', 19, t.overpass, TEX.METAL);
+
+  // Warehouse Beta at (+162, -102) — 26m x 24m enterable hall with skybridge to Alpha!
+  addEnterableBuilding(boxes, 162, -102, 26, 24, 3.8, 2, {
+    wallCol: t.whWall,
+    wallTex: TEX.CONCRETE,
+    trimCol: t.accent2,
+    roofCol: t.roof,
+    doors: { n: true, s: true, e: true, w: true },
+    doorW: 4.8,
+    doorH: 3.3,
+    upperDoors: { w: true, s: true },
+    windowsOnUpper: true,
+    parapet: true,
+    mezzanine: 'n',
+    interiorCover: true,
+  });
+  // Elevated skybridge linking Warehouse Alpha & Beta (y = 7.6m roof level!)
+  boxes.push(makeBox(131.5, 7.1, -95.0, 35, 0.55, 4.4, t.overpass, TEX.METAL));
+  boxes.push(makeBox(131.5, 7.65, -97.1, 35, 1.0, 0.3, t.accent1, TEX.METAL));
+  boxes.push(makeBox(131.5, 7.65, -92.9, 35, 1.0, 0.3, t.accent1, TEX.METAL));
+  addStairs(boxes, 169.5, 0, -76.5, 3.8, 7.6, 13.5, '-z', 19, t.overpass, TEX.METAL);
+
+  // Shipping Container Yard (NE) — tight tactical lanes + walkable container tops via 2 stairs!
+  const cCols = [t.accent2, t.accent3, t.accent1, t.whWall];
+  addContainer(boxes, 94, 0, -150, 'x', cCols[0]);
+  addContainer(boxes, 112, 0, -150, 'x', cCols[1]);
+  addContainer(boxes, 112, 3.2, -150, 'x', cCols[2]);
+  addContainer(boxes, 144, 0, -150, 'x', cCols[3]);
+  addContainer(boxes, 164, 0, -150, 'x', cCols[0]);
+  addContainer(boxes, 164, 3.2, -150, 'x', cCols[1]);
+  addContainer(boxes, 102, 0, -172, 'x', cCols[2]);
+  addContainer(boxes, 128, 0, -172, 'z', cCols[3]);
+  addContainer(boxes, 154, 0, -172, 'x', cCols[1]);
+  addContainer(boxes, 178, 0, -166, 'z', cCols[0]);
+  // Two stairs onto the 1-high containers so players can climb & fight over the container stacks
+  addStairs(boxes, 83.2, 0, -150, 3.2, 3.2, 6.0, '+x', 8, t.overpass, TEX.METAL);
+  addStairs(boxes, 144, 0, -142.3, 3.2, 3.2, 6.0, '-z', 8, t.overpass, TEX.METAL);
+
+  // Loading dock trucks & supply crates
+  addVehicle(boxes, 131, 0, -82, 'z', 'truck', t.crate, t.accent2);
+  addVehicle(boxes, 76, 0, -142, 'z', 'van', t.wallMain, t.accent1);
+  boxes.push(makeBox(128, 0, -124, 3.8, 2.3, 3.8, t.crate, TEX.CRATE));
+  boxes.push(makeBox(80, 0, -76, 4.8, 1.35, 1.8, t.overpass, TEX.CONCRETE));
+}
+
+function _buildResidentialDistrict(boxes, t) {
+  // SOUTHWEST SECTOR: x in [-196, -66], z in [+66, +196]
+  // Landmark: Tall Residential Water Tower / Watchtower at (-166, +166)
+  [[-170, 162], [-162, 162], [-170, 170], [-162, 170]].forEach(([lx, lz]) => {
+    boxes.push(makeBox(lx, 0, lz, 1.4, 15.0, 1.4, t.overpass, TEX.METAL));
+  });
+  boxes.push(makeBox(-166, 15.0, 166, 11.0, 7.5, 11.0, t.resWall, TEX.CONCRETE));
+  boxes.push(makeBox(-166, 22.5, 166, 11.6, 1.2, 11.6, t.accent2, TEX.SOLID, 0.25));
+  boxes.push(makeBox(-166, 23.7, 166, 2.2, 4.0, 2.2, t.accent1, TEX.SOLID, 0.85));
+
+  // 3 Enterable 2-Story Residential Apartment Blocks (real doors, windows, 2nd floor + bridges!)
+  const aptBlocks = [
+    { cx: -96, cz: 96, w: 22, d: 16, doors: { n: true, s: true, e: true, w: true }, up: { n: true, s: true, e: true, w: true } },
+    { cx: -158, cz: 96, w: 22, d: 16, doors: { n: true, s: true, e: true, w: true }, up: { n: true, s: true, e: true, w: true } },
+    { cx: -96, cz: 158, w: 22, d: 16, doors: { n: true, s: true, e: true, w: true }, up: { n: true, s: true, e: true, w: true } },
+  ];
+  aptBlocks.forEach((ab) => {
+    addEnterableBuilding(boxes, ab.cx, ab.cz, ab.w, ab.d, 3.6, 2, {
+      wallCol: t.resWall,
+      wallTex: t.wallTex,
+      trimCol: t.accent2,
+      roofCol: t.roof,
+      doors: ab.doors,
+      doorW: 3.6,
+      doorH: 3.0,
+      upperDoors: ab.up,
+      windowsOnUpper: true,
+      parapet: true,
+      interiorCover: true,
+    });
+  });
+
+  // 2nd-floor balcony bridges & exterior stair landings connecting the 3 apartment blocks (y = 3.6m)
+  boxes.push(makeBox(-127, 3.25, 96, 40, 0.4, 3.8, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(-96, 3.25, 127, 3.8, 0.4, 46, t.overpass, TEX.CONCRETE));
+  // Exterior 2nd-floor balcony walkways wrapping stair landings cleanly into upper doors (never blocking ground doors!)
+  boxes.push(makeBox(-99, 3.25, 86.2, 14, 0.4, 3.6, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(-155, 3.25, 86.2, 14, 0.4, 3.6, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(-83.2, 3.25, 160, 3.6, 0.4, 12, t.overpass, TEX.CONCRETE));
+
+  // Multiple exterior staircases ascending to 2nd floor balconies (y = 3.6m) and rooftops (y = 7.2m), offset from ground doors!
+  addStairs(boxes, -103.5, 0, 77.9, 3.2, 3.6, 6.5, '+z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, -150.5, 0, 77.9, 3.2, 3.6, 6.5, '+z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, -74.9, 0, 163.5, 3.2, 3.6, 6.5, '-x', 9, t.overpass, TEX.CONCRETE);
+  // Roof stairs up to Apartment rooftops (y = 0 -> 7.2m, aligned with open ±0.28*span roof parapet gaps!)
+  addStairs(boxes, -120.0, 0, 100.5, 3.2, 7.2, 13.0, '+x', 18, t.overpass, TEX.METAL);
+  addStairs(boxes, -102.2, 0, 179.0, 3.4, 7.2, 13.0, '-z', 18, t.overpass, TEX.METAL);
+
+  // Neighborhood Park Courtyard at (-154, +148) with gazebo, low walls & trees
+  boxes.push(makeBox(-142, 0, 146, 8.0, 0.4, 8.0, t.sidewalk, TEX.TILE));
+  [[-145.4, 142.6], [-138.6, 142.6], [-145.4, 149.4], [-138.6, 149.4]].forEach(([px, pz]) => {
+    boxes.push(makeBox(px, 0.4, pz, 0.7, 3.4, 0.7, t.wallSec, t.wallTex));
+  });
+  boxes.push(makeBox(-142, 3.8, 146, 8.8, 0.5, 8.8, t.accent1, t.wallTex));
+  addTree(boxes, -124, 152, t.trunk, t.foliage);
+  addTree(boxes, -142, 124, t.trunk, t.foliage);
+  addTree(boxes, -178, 132, t.trunk, t.foliage);
+  addTree(boxes, -74, 126, t.trunk, t.foliage);
+
+  // Parked civilian cars & low neighborhood garden walls
+  addVehicle(boxes, -126, 0, 74, 'x', 'car', t.accent3, t.wallMain);
+  addVehicle(boxes, -128, 0, 118, 'z', 'van', t.wallMain, t.accent2);
+  addVehicle(boxes, -76, 0, 128, 'z', 'car', t.accent1, t.wallSec);
+  addVehicle(boxes, -176, 0, 114, 'z', 'car', t.accent2, t.wallMain);
+  boxes.push(makeBox(-134, 0, 146, 1.0, 1.25, 10.0, t.wallSec, t.wallTex));
+  boxes.push(makeBox(-142, 0, 160, 10.0, 1.25, 1.0, t.wallSec, t.wallTex));
+}
+
+function _buildOldTownAlleys(boxes, t) {
+  // SOUTHEAST SECTOR: x in [+66, +196], z in [+66, +196]
+  // Landmark: Tall Bazaar Gate / Lantern Tower at (+166, +166)
+  boxes.push(makeBox(158, 0, 166, 3.6, 14.0, 3.6, t.alleyWall, t.wallTex));
+  boxes.push(makeBox(174, 0, 166, 3.6, 14.0, 3.6, t.alleyWall, t.wallTex));
+  boxes.push(makeBox(166, 11.5, 166, 20.0, 2.8, 4.4, t.accent1, t.wallTex, 0.15));
+  boxes.push(makeBox(166, 14.3, 166, 6.0, 9.5, 6.0, t.wallSec, t.wallTex));
+  boxes.push(makeBox(166, 23.8, 166, 3.2, 2.4, 3.2, t.accent2, TEX.SOLID, 0.90));
+
+  // 6 Staggered Enterable CQB Shopfronts & Townhouses forming weaving 5-7m alleyways!
+  const shops = [
+    { cx: 88, cz: 88, w: 16, d: 14, st: 1 },
+    { cx: 118, cz: 92, w: 16, d: 14, st: 2 },
+    { cx: 164, cz: 90, w: 18, d: 14, st: 1 },
+    { cx: 92, cz: 124, w: 16, d: 14, st: 2 },
+    { cx: 148, cz: 132, w: 18, d: 14, st: 2 },
+    { cx: 96, cz: 164, w: 18, d: 14, st: 1 },
+  ];
+  shops.forEach((s, idx) => {
+    addEnterableBuilding(boxes, s.cx, s.cz, s.w, s.d, 3.6, s.st, {
+      wallCol: idx % 2 === 0 ? t.alleyWall : t.wallMain,
+      wallTex: t.wallTex,
+      trimCol: idx % 2 === 0 ? t.accent1 : t.accent3,
+      roofCol: t.roof,
+      doors: { n: true, s: true, e: true, w: true },
+      doorW: 3.5,
+      doorH: 3.0,
+      upperDoors: s.st >= 2 ? { n: true, s: true, e: true, w: true } : null,
+      windowsOnUpper: true,
+      parapet: true,
+      interiorCover: false,
+    });
+  });
+
+  // 3 Overhead Alley Bridges (y = 3.6m) linking roofs & 2nd stories across narrow lanes!
+  boxes.push(makeBox(103, 3.25, 92, 16, 0.4, 3.4, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(141, 3.25, 91, 30, 0.4, 3.4, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(120, 3.25, 128, 40, 0.4, 3.6, t.overpass, TEX.CONCRETE));
+  // Small balcony landings for 2-story alley stairs
+  boxes.push(makeBox(95, 3.25, 132.8, 10, 0.4, 3.6, t.overpass, TEX.CONCRETE));
+  boxes.push(makeBox(158.8, 3.25, 134, 3.6, 0.4, 10, t.overpass, TEX.CONCRETE));
+
+  // 4 Separate Street Staircases up to Old Town roof/bridge network (all offset cleanly from ground doors!)
+  addStairs(boxes, 73.5, 0, 92.0, 3.0, 3.6, 6.5, '+x', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, 169.0, 0, 76.5, 3.0, 3.6, 6.5, '+z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, 97.0, 0, 141.1, 3.0, 3.6, 6.5, '-z', 9, t.overpass, TEX.CONCRETE);
+  addStairs(boxes, 167.1, 0, 136.5, 3.0, 3.6, 6.5, '-x', 9, t.overpass, TEX.CONCRETE);
+
+  // Market stalls, crate clusters & alley vehicles for CQB cover
+  [
+    [104, 108, t.accent1], [132, 110, t.accent3], [166, 114, t.accent2],
+    [122, 152, t.accent1], [142, 168, t.accent3],
+  ].forEach(([mx, mz, col]) => {
+    boxes.push(makeBox(mx, 0, mz, 3.6, 1.15, 2.2, t.crate, TEX.CRATE));
+    boxes.push(makeBox(mx, 2.75, mz, 4.2, 0.28, 2.8, col, TEX.SOLID, 0.12));
+  });
+  addVehicle(boxes, 128, 0, 74, 'x', 'van', t.wallMain, t.accent3);
+  addVehicle(boxes, 128, 0, 174, 'x', 'car', t.accent2, t.wallSec);
+  addTree(boxes, 76, 148, t.trunk, t.foliage);
+  addTree(boxes, 182, 110, t.trunk, t.foliage);
+}
+
+function _buildElevatedOverpassZones(boxes, t) {
+  // WEST & EAST ELEVATED OVERPASS DISTRICTS
+  // Elevated concrete/steel road decks at y = 5.4m (4.6m clearance underneath — completely playable underpass!)
+  const deckY = 5.4;
+  const deckH = 0.75;
+
+  [-1, 1].forEach((side) => {
+    const ox = side * 128; // Aligned above the Ring Road outer corridor!
+    // Main North-South Overpass Span: z in [-52, +52], width 11m
+    boxes.push(makeBox(ox, deckY - deckH, 0, 11.0, deckH, 104, t.overpass, TEX.CONCRETE));
+    // Parapet barriers along East/West edges of deck (with tactical gaps for jumping down / flanking!)
+    [-34, 0, 34].forEach((pz) => {
+      boxes.push(makeBox(ox - 5.2, deckY, pz, 0.55, 1.05, 22, t.wallMain, TEX.CONCRETE));
+      boxes.push(makeBox(ox + 5.2, deckY, pz, 0.55, 1.05, 22, t.wallMain, TEX.CONCRETE));
+    });
+    // Support Piers underneath (clearance > 4.6m, spaced wide so vehicles & players pass easily!)
+    [-42, -16, 16, 42].forEach((pz) => {
+      boxes.push(makeBox(ox - 3.8, 0, pz, 1.8, deckY - deckH, 1.8, t.wallSec, TEX.CONCRETE));
+      boxes.push(makeBox(ox + 3.8, 0, pz, 1.8, deckY - deckH, 1.8, t.wallSec, TEX.CONCRETE));
+    });
+
+    // 2 Wide Vehicular Ramps ascending North & South ends of the Overpass (z = -66 -> -52 and +66 -> +52)
+    addStairs(boxes, ox, 0, -66.0, 8.6, deckY, 14.0, '+z', 14, t.overpass, TEX.CONCRETE);
+    addStairs(boxes, ox, 0, 66.0, 8.6, deckY, 14.0, '-z', 14, t.overpass, TEX.CONCRETE);
+
+    // Cross-Spur Pedestrian Skyway at z = 0 linking Overpass toward Central Plaza & Outer Flank
+    const innerX = side * 98;
+    boxes.push(makeBox(innerX, deckY - deckH, 0, 50, deckH, 7.0, t.overpass, TEX.METAL));
+    boxes.push(makeBox(innerX, deckY, -3.3, 38, 1.0, 0.45, t.accent1, TEX.METAL, t.emissiveAccent * 0.5));
+    boxes.push(makeBox(innerX, deckY, 3.3, 38, 1.0, 0.45, t.accent1, TEX.METAL, t.emissiveAccent * 0.5));
+    // 2 additional staircases onto the Cross-Spur (total 4 independent access routes per Overpass!)
+    const plazaStairX = side * 62;
+    addStairs(boxes, plazaStairX, 0, 0, 4.4, deckY, 11.5, side > 0 ? '+x' : '-x', 13, t.overpass, TEX.METAL);
+    const outerStairX = side * 145;
+    addStairs(boxes, outerStairX, 0, 0, 4.4, deckY, 11.5, side > 0 ? '-x' : '+x', 13, t.overpass, TEX.METAL);
+
+    // Wrecked vehicles & concrete cover ON TOP of the Overpass deck (prevents uncontested sniping!)
+    addVehicle(boxes, ox - 1.4, deckY, -22, 'z', 'car', t.accent3, t.wallMain);
+    addVehicle(boxes, ox + 1.5, deckY, 20, 'z', 'van', t.wallMain, t.accent2);
+    boxes.push(makeBox(innerX, deckY, 0, 3.4, 1.4, 2.2, t.crate, TEX.CRATE));
+
+    // Playable Underpass & Side Plaza Cover below the Overpass (Bomb Sites A & B sit at (-92,-28) & (+92,-28)!)
+    addVehicle(boxes, ox, 0, 0, 'z', 'truck', t.wallSec, t.accent1);
+    boxes.push(makeBox(side * 96, 0, -40, 6.2, 2.2, 2.2, t.wallMain, TEX.CONCRETE));
+    boxes.push(makeBox(side * 86, 0, -18, 3.2, 2.0, 3.2, t.crate, TEX.CRATE));
+    boxes.push(makeBox(side * 96, 0, 28, 14, 3.6, 10, t.wallSec, t.wallTex)); // Underpass security booth
+    addVehicle(boxes, side * 164, 0, -24, 'z', 'bus', t.accent2, t.wallMain);
+    addVehicle(boxes, side * 166, 0, 26, 'z', 'truck', t.crate, t.accent1);
+    boxes.push(makeBox(side * 176, 0, 0, 6.0, 3.2, 16.0, t.indWall, TEX.CONCRETE)); // Outer flank cover building
+  });
+}
+
+function _buildNorthSouthTransitHubs(boxes, t) {
+  // NORTH & SOUTH TRANSIT GATEWAYS: x in [-56, +56], z in [-196, -68] & [+68, +196]
+  // Provides protected team spawn compounds with 4+ exit streets and ZERO spawn-kill sightlines!
+  [-1, 1].forEach((side) => {
+    const zBase = side * 162; // Spawn plaza center at z = -162 (Blue) / +162 (Red)
+    const zFront = side * 136;
+
+    // Enterable Transit Terminal Pavilion right in front of spawn (forces clean multi-lane exits)
+    addEnterableBuilding(boxes, 0, zFront, 28, 14, 4.0, 1, {
+      wallCol: t.wallMain,
+      wallTex: t.wallTex,
+      trimCol: side < 0 ? t.accent2 : t.accent3,
+      roofCol: t.roof,
+      doors: { n: true, s: true, e: true, w: true },
+      doorW: 5.2,
+      doorH: 3.3,
+      parapet: true,
+      interiorCover: true,
+    });
+    // Dual roof stairs on spawn-facing flanks (x = ±8.0, cleanly away from all 4 ground doors & aligned with parapet gaps!)
+    const stairStartZ = zFront + side * 14.0;
+    const stairDir = side < 0 ? '+z' : '-z';
+    addStairs(boxes, -8.0, 0, stairStartZ, 3.2, 4.0, 7.0, stairDir, 10, t.overpass, TEX.METAL);
+    addStairs(boxes, 8.0, 0, stairStartZ, 3.2, 4.0, 7.0, stairDir, 10, t.overpass, TEX.METAL);
+
+    // Side Checkpoint Buildings framing the North/South Gateway Avenue
+    [-38, 38].forEach((bx) => {
+      addEnterableBuilding(boxes, bx, side * 102, 18, 16, 3.8, 1, {
+        wallCol: t.wallSec,
+        wallTex: t.wallTex,
+        trimCol: t.accent1,
+        roofCol: t.roof,
+        doors: { n: true, s: true, e: true, w: true },
+        doorW: 4.0,
+        doorH: 3.1,
+        parapet: true,
+        interiorCover: false,
+      });
+    });
+
+    // Armored Transit Buses & Concrete Chicanes along the North/South Avenue
+    addVehicle(boxes, -22, 0, zBase, 'x', 'bus', side < 0 ? t.accent2 : t.accent3, t.wallMain);
+    addVehicle(boxes, 22, 0, zBase, 'x', 'bus', side < 0 ? t.accent2 : t.accent3, t.wallMain);
+    addVehicle(boxes, -6, 0, side * 96, 'z', 'truck', t.wallSec, t.accent1);
+    addVehicle(boxes, 8, 0, side * 76, 'x', 'car', t.accent1, t.wallMain);
+    boxes.push(makeBox(0, 0, side * 184, 34, 2.8, 2.2, t.wallSec, TEX.CONCRETE)); // Back spawn wall cover
+    boxes.push(makeBox(-38, 0, side * 150, 2.4, 2.4, 8.0, t.crate, TEX.CRATE));
+    boxes.push(makeBox(38, 0, side * 150, 2.4, 2.4, 8.0, t.crate, TEX.CRATE));
+  });
+}
+
+function _buildRoadsAndPerimeter(boxes, t, halfSize, playHalf) {
+  // Ground plane spanning slightly past perimeter so horizon never shows void gaps
+  boxes.push(makeBox(0, -2.0, 0, (halfSize + 18) * 2, 2.0, (halfSize + 18) * 2, t.ground, t.groundTex));
+
+  // Road Asphalt Strips (non-collidable flat strips at y = 0.02 so streets & ring road read clearly!)
+  const roadLen = playHalf * 2 - 4;
+  // Main Cardinal Boulevards (N-S at x=0, E-W at z=0)
+  boxes.push(makeBox(0, 0.02, 0, 14, 0.06, roadLen, t.road, TEX.TILE, 0, false));
+  boxes.push(makeBox(0, 0.02, 0, roadLen, 0.06, 14, t.road, TEX.TILE, 0, false));
+  // Outer Ring Road (at x = ±128, z = ±128)
+  boxes.push(makeBox(-128, 0.02, 0, 12, 0.06, 268, t.road, TEX.TILE, 0, false));
+  boxes.push(makeBox(128, 0.02, 0, 12, 0.06, 268, t.road, TEX.TILE, 0, false));
+  boxes.push(makeBox(0, 0.02, -128, 268, 0.06, 12, t.road, TEX.TILE, 0, false));
+  boxes.push(makeBox(0, 0.02, 128, 268, 0.06, 12, t.road, TEX.TILE, 0, false));
+  // Inner District Connector Streets (at x = ±64, z = ±64)
+  boxes.push(makeBox(-64, 0.02, 0, 9, 0.06, roadLen - 24, t.sidewalk, TEX.TILE, 0, false));
+  boxes.push(makeBox(64, 0.02, 0, 9, 0.06, roadLen - 24, t.sidewalk, TEX.TILE, 0, false));
+  boxes.push(makeBox(0, 0.02, -64, roadLen - 24, 0.06, 9, t.sidewalk, TEX.TILE, 0, false));
+  boxes.push(makeBox(0, 0.02, 64, roadLen - 24, 0.06, 9, t.sidewalk, TEX.TILE, 0, false));
+
+  // Subtle glowing / painted center lane stripes along main avenues
+  const em = t.id === 'cyber' ? 0.65 : 0.12;
+  for (let d = -180; d <= 180; d += 24) {
+    if (Math.abs(d) < 32) continue;
+    boxes.push(makeBox(0, 0.08, d, 0.5, 0.04, 8.0, t.accent1, TEX.SOLID, em, false));
+    boxes.push(makeBox(d, 0.08, 0, 8.0, 0.04, 0.5, t.accent1, TEX.SOLID, em, false));
+  }
+
+  // Natural Physical Map Boundary at ±playHalf (±200m):
+  // Layered retaining walls + concrete sound barriers + outer urban/cliff skyline blocks (NO invisible air walls!)
+  const span = playHalf * 2 + 4;
+  const wallH = 7.5;
+  boxes.push(makeBox(0, 0, -playHalf - 1.5, span, wallH, 3.0, t.perimeter, t.wallTex));
+  boxes.push(makeBox(0, 0, playHalf + 1.5, span, wallH, 3.0, t.perimeter, t.wallTex));
+  boxes.push(makeBox(-playHalf - 1.5, 0, 0, 3.0, wallH, span, t.perimeter, t.wallTex));
+  boxes.push(makeBox(playHalf + 1.5, 0, 0, 3.0, wallH, span, t.perimeter, t.wallTex));
+
+  // Staggered architectural skyline / cliff buttresses just outside the retaining wall (visual depth & natural enclosure!)
+  for (let pos = -180; pos <= 180; pos += 45) {
+    const h1 = 15 + ((Math.abs(pos) * 7) % 14);
+    const h2 = 13 + ((Math.abs(pos) * 11) % 16);
+    boxes.push(makeBox(pos, 0, -playHalf - 8, 22, h1, 10, t.wallSec, t.wallTex, 0, false));
+    boxes.push(makeBox(pos, 0, playHalf + 8, 22, h2, 10, t.wallSec, t.wallTex, 0, false));
+    boxes.push(makeBox(-playHalf - 8, 0, pos, 10, h2, 22, t.wallSec, t.wallTex, 0, false));
+    boxes.push(makeBox(playHalf + 8, 0, pos, 10, h1, 22, t.wallSec, t.wallTex, 0, false));
+  }
+
+  // Staggered street barriers along Outer Ring Road so long roads always have tactical cover
+  [
+    [-128, -128], [128, -128], [-128, 128], [128, 128],
+    [-64, -128], [64, -128], [-64, 128], [64, 128],
+    [-64, -64], [64, -64], [-64, 64], [64, 64],
+  ].forEach(([ix, iz], idx) => {
+    const offX = idx % 2 === 0 ? 4.2 : -4.2;
+    const offZ = idx % 2 === 0 ? -4.2 : 4.2;
+    boxes.push(makeBox(ix + offX, 0, iz + offZ, 3.6, 1.3, 1.4, t.overpass, TEX.CONCRETE));
+  });
+}
+
+function _buildNavGraph() {
+  // Interconnected road & district waypoint graph across the entire 400m x 400m playable map
+  const nodes = [
+    // Central Plaza ring (0..7)
+    { id: 0, x: 0, z: -32 }, { id: 1, x: 32, z: 0 }, { id: 2, x: 0, z: 32 }, { id: 3, x: -32, z: 0 },
+    { id: 4, x: -56, z: -56 }, { id: 5, x: 56, z: -56 }, { id: 6, x: 56, z: 56 }, { id: 7, x: -56, z: 56 },
+    // North & South Gateway avenues (8..15)
+    { id: 8, x: 0, z: -64 }, { id: 9, x: 0, z: -116 }, { id: 10, x: -24, z: -158 }, { id: 11, x: 24, z: -158 },
+    { id: 12, x: 0, z: 64 }, { id: 13, x: 0, z: 116 }, { id: 14, x: -24, z: 158 }, { id: 15, x: 24, z: 158 },
+    // West Overpass / Bomb Site A approaches (16..20)
+    { id: 16, x: -64, z: 0 }, { id: 17, x: -92, z: -28 }, { id: 18, x: -128, z: -74 },
+    { id: 19, x: -128, z: 74 }, { id: 20, x: -156, z: 0 },
+    // East Overpass / Bomb Site B approaches (21..25)
+    { id: 21, x: 64, z: 0 }, { id: 22, x: 92, z: -28 }, { id: 23, x: 128, z: -74 },
+    { id: 24, x: 128, z: 74 }, { id: 25, x: 156, z: 0 },
+    // Industrial District NW (26..30)
+    { id: 26, x: -64, z: -128 }, { id: 27, x: -128, z: -128 }, { id: 28, x: -184, z: -128 },
+    { id: 29, x: -128, z: -182 }, { id: 30, x: -64, z: -176 },
+    // Warehouse Logistics NE (31..35)
+    { id: 31, x: 64, z: -128 }, { id: 32, x: 128, z: -128 }, { id: 33, x: 184, z: -128 },
+    { id: 34, x: 128, z: -184 }, { id: 35, x: 64, z: -176 },
+    // Residential District SW (36..40)
+    { id: 36, x: -64, z: 128 }, { id: 37, x: -128, z: 128 }, { id: 38, x: -184, z: 128 },
+    { id: 39, x: -128, z: 182 }, { id: 40, x: -64, z: 176 },
+    // Old Town Alleyways SE (41..45)
+    { id: 41, x: 64, z: 128 }, { id: 42, x: 128, z: 128 }, { id: 43, x: 184, z: 128 },
+    { id: 44, x: 128, z: 184 }, { id: 45, x: 64, z: 176 },
+  ];
+
+  const edges = [
+    [0, 1], [1, 2], [2, 3], [3, 0],
+    [0, 8], [1, 21], [2, 12], [3, 16],
+    [4, 8], [4, 16], [4, 17], [4, 26],
+    [5, 8], [5, 21], [5, 22], [5, 31],
+    [6, 12], [6, 21], [6, 24], [6, 41],
+    [7, 12], [7, 16], [7, 19], [7, 36],
+    [8, 9], [9, 10], [9, 11], [10, 30], [11, 35], [10, 11],
+    [12, 13], [13, 14], [13, 15], [14, 40], [15, 45], [14, 15],
+    [16, 17], [17, 18], [18, 27], [18, 20], [20, 19], [19, 37], [16, 19],
+    [21, 22], [22, 23], [23, 32], [23, 25], [25, 24], [24, 42], [21, 24],
+    [26, 9], [26, 27], [26, 30], [27, 28], [27, 29], [28, 20], [29, 30],
+    [31, 9], [31, 32], [31, 35], [32, 33], [32, 34], [33, 25], [34, 35],
+    [36, 13], [36, 37], [36, 40], [37, 38], [37, 39], [38, 20], [39, 40],
+    [41, 13], [41, 42], [41, 45], [42, 43], [42, 44], [43, 25], [44, 45],
+  ];
+
+  nodes.forEach((n) => { n.neighbors = []; });
+  edges.forEach(([a, b]) => {
+    nodes[a].neighbors.push(b);
+    nodes[b].neighbors.push(a);
+  });
+  return nodes;
+}
+
+function buildMap(mapId, _options = {}) {
+  const t = MAP_THEMES[mapId] || MAP_THEMES.sandstorm;
+  const boxes = [];
+  const jumpPads = [];
+  const boostRings = [];
+  const playHalf = 200; // True 400m x 400m walkable interior (-200..+200)
+  const halfSize = 206; // Includes physical retaining walls & perimeter boundary
+
+  // 1. Ground, Roads, Ring Road & Layered Physical Perimeter Boundary
+  _buildRoadsAndPerimeter(boxes, t, halfSize, playHalf);
+
+  // 2. Central Plaza & Theme Landmark
+  _buildCentralLandmark(boxes, t);
+
+  // 3. Six+ Distinct Enterable Districts
+  _buildIndustrialDistrict(boxes, t);
+  _buildWarehouseDistrict(boxes, t);
+  _buildResidentialDistrict(boxes, t);
+  _buildOldTownAlleys(boxes, t);
+  _buildElevatedOverpassZones(boxes, t);
+  _buildNorthSouthTransitHubs(boxes, t);
+
+  // 4. Tactical Jump Pads (vertical mobility across districts & roofs)
+  [
+    { x: -48, y: 0, z: -48, power: 18.5 }, { x: 48, y: 0, z: -48, power: 18.5 },
+    { x: -48, y: 0, z: 48, power: 18.5 }, { x: 48, y: 0, z: 48, power: 18.5 },
+    { x: -128, y: 0, z: -128, power: 18.0 }, { x: 128, y: 0, z: -128, power: 18.0 },
+    { x: -128, y: 0, z: 128, power: 18.0 }, { x: 128, y: 0, z: 128, power: 18.0 },
+  ].forEach((p) => {
+    jumpPads.push(p);
+    boxes.push(makeBox(p.x, 0, p.z, 3.6, 0.28, 3.6, t.accent1, TEX.HAZARD, 0.55, false));
+  });
+
+  // 5. FPV Drone Boost Rings distributed across landmarks, overpasses, and districts
+  boostRings.push(
+    { x: 0, y: 20, z: -36, radius: 5.0, cooldown: 0 },
+    { x: 0, y: 20, z: 36, radius: 5.0, cooldown: 0 },
+    { x: -36, y: 20, z: 0, radius: 5.0, cooldown: 0 },
+    { x: 36, y: 20, z: 0, radius: 5.0, cooldown: 0 },
+    { x: -128, y: 15, z: 0, radius: 5.2, cooldown: 0 },
+    { x: 128, y: 15, z: 0, radius: 5.2, cooldown: 0 },
+    { x: -100, y: 18, z: -104, radius: 5.0, cooldown: 0 },
+    { x: 129, y: 14, z: -156, radius: 5.4, cooldown: 0 },
+    { x: -128, y: 16, z: 128, radius: 5.0, cooldown: 0 },
+    { x: 128, y: 16, z: 128, radius: 5.0, cooldown: 0 },
+    { x: 0, y: 18, z: -136, radius: 5.0, cooldown: 0 },
+    { x: 0, y: 18, z: 136, radius: 5.0, cooldown: 0 }
+  );
+
+  // 6. Named Districts (for HUD zone readout, minimap, and tactical callouts)
+  const districts = [
+    { id: 'plaza', name: '中央广场', sub: 'Central Plaza', minX: -58, maxX: 58, minZ: -58, maxZ: 58, color: '#fbbf24' },
+    { id: 'industrial', name: '工业区', sub: 'Industrial Zone', minX: -200, maxX: -58, minZ: -200, maxZ: -58, color: '#f97316' },
+    { id: 'warehouse', name: '仓库物流区', sub: 'Warehouse Yard', minX: 58, maxX: 200, minZ: -200, maxZ: -58, color: '#38bdf8' },
+    { id: 'residential', name: '住宅区', sub: 'Residential', minX: -200, maxX: -58, minZ: 58, maxZ: 200, color: '#34d399' },
+    { id: 'oldtown', name: '街巷旧城区', sub: 'Old Town Alleys', minX: 58, maxX: 200, minZ: 58, maxZ: 200, color: '#f472b6' },
+    { id: 'west_overpass', name: '西高架立交', sub: 'West Overpass', minX: -200, maxX: -58, minZ: -58, maxZ: 58, color: '#a78bfa' },
+    { id: 'east_overpass', name: '东高架立交', sub: 'East Overpass', minX: 58, maxX: 200, minZ: -58, maxZ: 58, color: '#a78bfa' },
+    { id: 'north_hub', name: '北交通枢纽', sub: 'North Gateway', minX: -58, maxX: 58, minZ: -200, maxZ: -58, color: '#60a5fa' },
+    { id: 'south_hub', name: '南交通枢纽', sub: 'South Gateway', minX: -58, maxX: 58, minZ: 58, maxZ: 200, color: '#f87171' },
+  ];
+
+  // 7. Distributed, Cover-Protected Spawn Points across all districts (zero exposed spawn lines!)
+  const infantrySpawns = [
+    // North & South Hubs
+    { x: -14, y: 0.2, z: -172, yaw: 3.14 }, { x: 14, y: 0.2, z: -172, yaw: 3.14 },
+    { x: -14, y: 0.2, z: 172, yaw: 0 }, { x: 14, y: 0.2, z: 172, yaw: 0 },
+    // Industrial NW
+    { x: -182, y: 0.2, z: -152, yaw: 2.35 }, { x: -74, y: 0.2, z: -178, yaw: 2.8 },
+    { x: -136, y: 0.2, z: -84, yaw: 2.1 },
+    // Warehouse NE
+    { x: 182, y: 0.2, z: -134, yaw: -2.35 }, { x: 74, y: 0.2, z: -178, yaw: -2.8 },
+    { x: 134, y: 0.2, z: -84, yaw: -2.1 },
+    // Residential SW
+    { x: -182, y: 0.2, z: 152, yaw: 0.78 }, { x: -74, y: 0.2, z: 178, yaw: 0.4 },
+    { x: -136, y: 0.2, z: 82, yaw: 1.0 },
+    // Old Town SE
+    { x: 182, y: 0.2, z: 146, yaw: -0.78 }, { x: 74, y: 0.2, z: 178, yaw: -0.4 },
+    // West & East Overpass Flanks
+    { x: -158, y: 0.2, z: -10, yaw: 1.57 }, { x: 158, y: 0.2, z: 10, yaw: -1.57 },
+  ];
+
+  const teamSpawns = {
+    // Blue Team (Defenders in Bomb / North Base in TDM) — shielded by Terminal & Buses with 4 exits
+    blue: [
+      { x: -32, y: 0.2, z: -174, yaw: 3.14 }, { x: -18, y: 0.2, z: -174, yaw: 3.14 },
+      { x: -6, y: 0.2, z: -174, yaw: 3.14 }, { x: 6, y: 0.2, z: -174, yaw: 3.14 },
+      { x: 18, y: 0.2, z: -174, yaw: 3.14 }, { x: 32, y: 0.2, z: -174, yaw: 3.14 },
+      { x: -50, y: 0.2, z: -162, yaw: 2.8 }, { x: 50, y: 0.2, z: -162, yaw: -2.8 },
+      { x: -14, y: 0.2, z: -152, yaw: 3.14 }, { x: 14, y: 0.2, z: -152, yaw: 3.14 },
+    ],
+    // Red Team (Attackers in Bomb / South Base in TDM) — shielded by Terminal & Buses with 4 exits
+    red: [
+      { x: -32, y: 0.2, z: 174, yaw: 0 }, { x: -18, y: 0.2, z: 174, yaw: 0 },
+      { x: -6, y: 0.2, z: 174, yaw: 0 }, { x: 6, y: 0.2, z: 174, yaw: 0 },
+      { x: 18, y: 0.2, z: 174, yaw: 0 }, { x: 32, y: 0.2, z: 174, yaw: 0 },
+      { x: -50, y: 0.2, z: 162, yaw: 0.35 }, { x: 50, y: 0.2, z: 162, yaw: -0.35 },
+      { x: -14, y: 0.2, z: 152, yaw: 0 }, { x: 14, y: 0.2, z: 152, yaw: 0 },
+    ],
+  };
+
+  // Bomb Sites A (West Overpass / Industrial Plaza) & B (East Logistics / Warehouse Plaza)
+  const bombSites = [
+    { id: 'A', x: -92, y: 0, z: -28, radius: 8.0 },
+    { id: 'B', x: 92, y: 0, z: -28, radius: 8.0 },
+  ];
+
+  const droneSpawns = [
+    { x: -128, y: 24, z: -128, yaw: 2.35 }, { x: 128, y: 24, z: 128, yaw: -0.78 },
+    { x: 128, y: 24, z: -128, yaw: -2.35 }, { x: -128, y: 24, z: 128, yaw: 0.78 },
+    { x: 0, y: 26, z: -150, yaw: 3.14 }, { x: 0, y: 26, z: 150, yaw: 0 },
+    { x: -150, y: 22, z: 0, yaw: 1.57 }, { x: 150, y: 22, z: 0, yaw: -1.57 },
+  ];
+
+  const grid = buildSpatialGrid(boxes, halfSize, 16);
+  const navNodes = _buildNavGraph();
+
   return {
-    ...map,
-    name: `${map.name} (大型爆破图)`,
-    halfSize: newHalf,
-    isLargeBomb: true,
-    fogNear: Math.round(map.fogNear * 1.45),
-    fogFar: Math.round(map.fogFar * 1.7),
+    id: t.id,
+    name: t.name,
+    halfSize,
+    playHalf,
+    ceiling: 76,
+    skyTop: t.skyTop,
+    skyHorizon: t.skyHorizon,
+    fogColor: t.fogColor,
+    fogNear: t.fogNear,
+    fogFar: t.fogFar,
+    sunDir: t.sunDir,
     boxes,
+    grid,
+    navNodes,
+    districts,
     jumpPads,
     boostRings,
     infantrySpawns,
     teamSpawns,
     bombSites,
     droneSpawns,
-  };
-}
-
-function buildMap(mapId, options = {}) {
-  const map = _buildBaseMap(mapId);
-  if (options && options.bombLarge) {
-    return _expandMapForBomb(map, 1.65);
-  }
-  return map;
-}
-
-function _buildBaseMap(mapId) {
-  const boxes = [];
-  const jumpPads = [];
-  const boostRings = [];
-  const halfSize = 52;
-
-  // ===== 1. SKYLINE SPIRE =====
-  if (mapId === 'skyline') {
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.36, 0.40, 0.46], TEX.TILE));
-    const wallH = 12;
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, wallH, 2.5, [0.46, 0.52, 0.58], TEX.CONCRETE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, wallH, 2.5, [0.46, 0.52, 0.58], TEX.CONCRETE));
-    boxes.push(makeBox(-halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.46, 0.52, 0.58], TEX.CONCRETE));
-    boxes.push(makeBox(halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.46, 0.52, 0.58], TEX.CONCRETE));
-
-    boxes.push(makeBox(0, 0, 0, 18, 3.6, 18, [0.42, 0.47, 0.54], TEX.METAL));
-    boxes.push(makeBox(0, 3.6, 0, 12, 0.14, 12, [0.95, 0.78, 0.2], TEX.HAZARD, 0.08, false));
-    boxes.push(makeBox(0, 3.65, 0, 10.6, 0.14, 10.6, [0.24, 0.28, 0.34], TEX.METAL, 0, false));
-    [[-7, -7], [7, -7], [-7, 7], [7, 7]].forEach(([px, pz]) => {
-      boxes.push(makeBox(px, 3.6, pz, 2.4, 22, 2.4, [0.78, 0.84, 0.90], TEX.CONCRETE));
-    });
-    boxes.push(makeBox(0, 23.6, -7, 16.4, 2.2, 2.4, [0.22, 0.76, 0.92], TEX.GLASS, 0.25));
-    boxes.push(makeBox(0, 23.6, 7, 16.4, 2.2, 2.4, [0.22, 0.76, 0.92], TEX.GLASS, 0.25));
-    boxes.push(makeBox(-7, 23.6, 0, 2.4, 2.2, 11.6, [0.22, 0.76, 0.92], TEX.GLASS, 0.25));
-    boxes.push(makeBox(7, 23.6, 0, 2.4, 2.2, 11.6, [0.22, 0.76, 0.92], TEX.GLASS, 0.25));
-
-    addStairs(boxes, 0, 0, 15.4, 4.4, 3.6, 6.4, '-z', 8, [0.55, 0.60, 0.66], TEX.METAL);
-    addStairs(boxes, 0, 0, -15.4, 4.4, 3.6, 6.4, '+z', 8, [0.55, 0.60, 0.66], TEX.METAL);
-    addStairs(boxes, 15.4, 0, 0, 4.4, 3.6, 6.4, '-x', 8, [0.55, 0.60, 0.66], TEX.METAL);
-    addStairs(boxes, -15.4, 0, 0, 4.4, 3.6, 6.4, '+x', 8, [0.55, 0.60, 0.66], TEX.METAL);
-
-    [[-28, -28], [28, -28], [-28, 28], [28, 28]].forEach(([cx, cz], idx) => {
-      const h = idx % 2 === 0 ? 11 : 15;
-      boxes.push(makeBox(cx, 0, cz, 16, h, 16, [0.62, 0.68, 0.74], TEX.CONCRETE));
-      boxes.push(makeBox(cx, 3, cz, 16.3, h - 5, 10, [0.30, 0.66, 0.86], TEX.GLASS, 0.12, false));
-      boxes.push(makeBox(cx, 3, cz, 10, h - 5, 16.3, [0.30, 0.66, 0.86], TEX.GLASS, 0.12, false));
-      boxes.push(makeBox(cx, h, cz - 7.4, 16, 1.0, 1.0, [0.34, 0.39, 0.45], TEX.METAL));
-      boxes.push(makeBox(cx, h, cz + 7.4, 16, 1.0, 1.0, [0.34, 0.39, 0.45], TEX.METAL));
-      if (idx % 2 === 1) {
-        boxes.push(makeBox(cx, h, cz, 1.2, 13, 1.2, [0.85, 0.32, 0.24], TEX.METAL));
-        boxes.push(makeBox(cx, h + 13, cz, 1.6, 1.2, 1.6, [1.0, 0.28, 0.20], TEX.SOLID, 0.85));
-      }
-    });
-
-    boxes.push(makeBox(0, 10.2, -28, 40, 1.0, 4.4, [0.45, 0.52, 0.60], TEX.METAL));
-    boxes.push(makeBox(0, 10.2, 28, 40, 1.0, 4.4, [0.45, 0.52, 0.60], TEX.METAL));
-    boxes.push(makeBox(-28, 10.2, 0, 4.4, 1.0, 40, [0.45, 0.52, 0.60], TEX.METAL));
-    boxes.push(makeBox(28, 10.2, 0, 4.4, 1.0, 40, [0.45, 0.52, 0.60], TEX.METAL));
-
-    [
-      [-16, 0, -14, 3.2, 2.6, 3.2], [16, 0, 14, 3.2, 2.6, 3.2],
-      [-16, 0, 14, 3.2, 2.6, 3.2], [16, 0, -14, 3.2, 2.6, 3.2],
-      [-22, 0, -4, 2.4, 2.2, 5.0], [22, 0, 4, 2.4, 2.2, 5.0],
-      [0, 0, -20, 6.0, 2.4, 2.2], [0, 0, 20, 6.0, 2.4, 2.2],
-      [-3.5, 3.6, 3.5, 2.0, 1.6, 2.0], [3.5, 3.6, -3.5, 2.0, 1.6, 2.0],
-    ].forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.78, 0.58, 0.36], TEX.CRATE)));
-
-    [
-      { x: -16, y: 0, z: -28, power: 19.5 }, { x: 16, y: 0, z: 28, power: 19.5 },
-      { x: -28, y: 0, z: 16, power: 19.5 }, { x: 28, y: 0, z: -16, power: 19.5 },
-    ].forEach((p) => {
-      jumpPads.push(p);
-      boxes.push(makeBox(p.x, 0, p.z, 3.6, 0.3, 3.6, [0.16, 0.86, 0.96], TEX.HAZARD, 0.55, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 14, z: 0, radius: 4.5, cooldown: 0 }, { x: 0, y: 17, z: -28, radius: 4.2, cooldown: 0 },
-      { x: 0, y: 17, z: 28, radius: 4.2, cooldown: 0 }, { x: -28, y: 17, z: 0, radius: 4.2, cooldown: 0 },
-      { x: 28, y: 17, z: 0, radius: 4.2, cooldown: 0 }, { x: -18, y: 8.5, z: -18, radius: 3.8, cooldown: 0 },
-      { x: 18, y: 8.5, z: 18, radius: 3.8, cooldown: 0 }
-    );
-
-    return {
-      id: 'skyline', name: '天际枢纽 Skyline', halfSize, ceiling: 46,
-      skyTop: [0.22, 0.48, 0.82], skyHorizon: [0.72, 0.85, 0.96], fogColor: [0.68, 0.80, 0.92], fogNear: 55, fogFar: 185, sunDir: [0.52, 0.78, 0.34],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
-      teamSpawns: {
-        blue: [
-          { x: -34, y: 0.2, z: -44, yaw: 3.14 }, { x: -22, y: 0.2, z: -44, yaw: 3.14 },
-          { x: -10, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 10, y: 0.2, z: -44, yaw: 3.14 }, { x: 22, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 34, y: 0.2, z: -44, yaw: 3.14 }, { x: -43, y: 0.2, z: -36, yaw: 2.5 },
-        ],
-        red: [
-          { x: -34, y: 0.2, z: 44, yaw: 0 }, { x: -22, y: 0.2, z: 44, yaw: 0 },
-          { x: -10, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
-          { x: 10, y: 0.2, z: 44, yaw: 0 }, { x: 22, y: 0.2, z: 44, yaw: 0 },
-          { x: 34, y: 0.2, z: 44, yaw: 0 }, { x: 43, y: 0.2, z: 36, yaw: -0.6 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -42, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 42, y: 0, z: 0, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 16, z: 38, yaw: -0.78 }, { x: 38, y: 14, z: -38, yaw: -2.35 }, { x: -38, y: 16, z: 38, yaw: 0.78 }, { x: 0, y: 20, z: -40, yaw: 3.14 }, { x: 0, y: 20, z: 40, yaw: 0 }],
-    };
-  }
-
-  // ===== 2. CARGO DOCK =====
-  if (mapId === 'cargo') {
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.34, 0.38, 0.42], TEX.TILE));
-    const wallH = 9;
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, wallH, 2.5, [0.42, 0.47, 0.53], TEX.CONCRETE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, wallH, 2.5, [0.42, 0.47, 0.53], TEX.CONCRETE));
-    boxes.push(makeBox(-halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.42, 0.47, 0.53], TEX.CONCRETE));
-    boxes.push(makeBox(halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.42, 0.47, 0.53], TEX.CONCRETE));
-
-    const C_RED = [0.78, 0.24, 0.20], C_BLUE = [0.18, 0.44, 0.72], C_AMBER = [0.84, 0.58, 0.16], C_TEAL = [0.16, 0.58, 0.54], C_OLIVE = [0.38, 0.48, 0.32];
-    boxes.push(makeBox(0, 0, -6.5, 11, 3.6, 4.2, C_RED, TEX.METAL));
-    boxes.push(makeBox(0, 0, 6.5, 11, 3.6, 4.2, C_BLUE, TEX.METAL));
-    boxes.push(makeBox(-9, 0, 0, 4.2, 3.6, 11, C_AMBER, TEX.METAL));
-    boxes.push(makeBox(9, 0, 0, 4.2, 3.6, 11, C_TEAL, TEX.METAL));
-    boxes.push(makeBox(0, 3.6, -6.5, 11, 3.6, 4.2, C_AMBER, TEX.METAL));
-    boxes.push(makeBox(9, 3.6, 0, 4.2, 3.6, 11, C_RED, TEX.METAL));
-
-    addStairs(boxes, -15.5, 0, 0, 3.8, 3.6, 4.4, '+x', 8, [0.52, 0.56, 0.60], TEX.METAL);
-    addStairs(boxes, 0, 0, 13.0, 3.8, 3.6, 4.4, '-z', 8, [0.52, 0.56, 0.60], TEX.METAL);
-
-    [
-      [-24, 0, -22, 12, 3.6, 4.4, C_BLUE], [-24, 3.6, -22, 12, 3.6, 4.4, C_OLIVE],
-      [24, 0, 22, 12, 3.6, 4.4, C_RED], [24, 3.6, 22, 12, 3.6, 4.4, C_AMBER],
-      [-24, 0, 22, 4.4, 3.6, 12, C_TEAL], [-24, 3.6, 22, 4.4, 3.6, 12, C_BLUE],
-      [24, 0, -22, 4.4, 3.6, 12, C_OLIVE], [24, 3.6, -22, 4.4, 3.6, 12, C_RED],
-      [-34, 0, 0, 4.4, 3.6, 14, C_AMBER], [34, 0, 0, 4.4, 3.6, 14, C_BLUE],
-      [0, 0, -28, 14, 3.6, 4.4, C_TEAL], [0, 0, 28, 14, 3.6, 4.4, C_RED],
-    ].forEach(([x, y, z, w, h, d, col]) => boxes.push(makeBox(x, y, z, w, h, d, col, TEX.METAL)));
-
-    [-16, 16].forEach((cz) => {
-      boxes.push(makeBox(-42, 0, cz, 3.2, 22, 3.2, [0.92, 0.72, 0.16], TEX.HAZARD));
-      boxes.push(makeBox(42, 0, cz, 3.2, 22, 3.2, [0.92, 0.72, 0.16], TEX.HAZARD));
-      boxes.push(makeBox(0, 19.5, cz, 87, 2.4, 3.0, [0.94, 0.74, 0.18], TEX.METAL));
-      boxes.push(makeBox(cz * 0.6, 15.5, cz, 4.5, 4.0, 4.2, [0.24, 0.30, 0.36], TEX.GLASS, 0.15));
-    });
-
-    [[-16, 0, -10], [16, 0, 10], [-16, 0, 10], [16, 0, -10]].forEach(([x, y, z]) => boxes.push(makeBox(x, y, z, 2.8, 2.2, 2.8, [0.78, 0.57, 0.34], TEX.CRATE)));
-    [{ x: 0, y: 0, z: 0, power: 16.5 }, { x: -24, y: 0, z: 0, power: 16.5 }, { x: 24, y: 0, z: 0, power: 16.5 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, [0.98, 0.76, 0.18], TEX.HAZARD, 0.45, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 12.5, z: -16, radius: 4.3, cooldown: 0 }, { x: 0, y: 12.5, z: 16, radius: 4.3, cooldown: 0 },
-      { x: -24, y: 13.5, z: 0, radius: 4.2, cooldown: 0 }, { x: 24, y: 13.5, z: 0, radius: 4.2, cooldown: 0 },
-      { x: 0, y: 24, z: 0, radius: 4.8, cooldown: 0 }
-    );
-
-    return {
-      id: 'cargo', name: '集装箱码头 Cargo Dock', halfSize, ceiling: 44,
-      skyTop: [0.18, 0.42, 0.68], skyHorizon: [0.76, 0.84, 0.90], fogColor: [0.72, 0.80, 0.86], fogNear: 50, fogFar: 175, sunDir: [0.46, 0.80, -0.38],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -40, y: 0.2, z: -38, yaw: 2.35 }, { x: 40, y: 0.2, z: -38, yaw: -2.35 }, { x: -40, y: 0.2, z: 38, yaw: 0.78 }, { x: 40, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -40, yaw: 3.14 }, { x: 0, y: 0.2, z: 40, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
-      teamSpawns: {
-        blue: [
-          { x: -36, y: 0.2, z: -43, yaw: 3.14 }, { x: -24, y: 0.2, z: -43, yaw: 3.14 },
-          { x: -12, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
-          { x: 12, y: 0.2, z: -43, yaw: 3.14 }, { x: 24, y: 0.2, z: -43, yaw: 3.14 },
-          { x: 36, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
-        ],
-        red: [
-          { x: -36, y: 0.2, z: 43, yaw: 0 }, { x: -24, y: 0.2, z: 43, yaw: 0 },
-          { x: -12, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
-          { x: 12, y: 0.2, z: 43, yaw: 0 }, { x: 24, y: 0.2, z: 43, yaw: 0 },
-          { x: 36, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -43, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 43, y: 0, z: 0, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -36, yaw: 2.35 }, { x: 38, y: 14, z: 36, yaw: -0.78 }, { x: 38, y: 15, z: -36, yaw: -2.35 }, { x: -38, y: 15, z: 36, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
-    };
-  }
-
-  // ===== 3. CANYON BASE =====
-  if (mapId === 'canyon') {
-    const ROCK = [0.74, 0.42, 0.28], ROCK_DARK = [0.58, 0.32, 0.22], BUNKER = [0.46, 0.49, 0.52];
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.70, 0.46, 0.30], TEX.SANDSTONE));
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, 14, 3.0, ROCK, TEX.SANDSTONE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, 14, 3.0, ROCK, TEX.SANDSTONE));
-    boxes.push(makeBox(-halfSize, 0, 0, 3.0, 14, halfSize * 2, ROCK, TEX.SANDSTONE));
-    boxes.push(makeBox(halfSize, 0, 0, 3.0, 14, halfSize * 2, ROCK, TEX.SANDSTONE));
-
-    boxes.push(makeBox(-30, 0, 0, 20, 7.2, 54, ROCK, TEX.SANDSTONE));
-    boxes.push(makeBox(30, 0, 0, 20, 7.2, 54, ROCK, TEX.SANDSTONE));
-    boxes.push(makeBox(-34, 7.2, -16, 10, 6, 10, ROCK_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(34, 7.2, 16, 10, 6, 10, ROCK_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(-30, 7.2, 18, 9, 4.2, 9, BUNKER, TEX.CONCRETE));
-    boxes.push(makeBox(30, 7.2, -18, 9, 4.2, 9, BUNKER, TEX.CONCRETE));
-
-    addStairs(boxes, -30, 0, 37, 5.0, 7.2, 10, '-z', 14, BUNKER, TEX.CONCRETE);
-    addStairs(boxes, 30, 0, -37, 5.0, 7.2, 10, '+z', 14, BUNKER, TEX.CONCRETE);
-
-    boxes.push(makeBox(0, 6.4, -18, 40, 0.9, 4.8, [0.44, 0.48, 0.54], TEX.METAL));
-    boxes.push(makeBox(0, 6.4, 18, 40, 0.9, 4.8, [0.44, 0.48, 0.54], TEX.METAL));
-    boxes.push(makeBox(0, 0, 0, 10, 4.2, 10, BUNKER, TEX.CONCRETE));
-    boxes.push(makeBox(0, 4.2, 0, 4.2, 16, 4.2, [0.54, 0.58, 0.62], TEX.METAL));
-    boxes.push(makeBox(0, 19.5, 0, 11, 5.2, 1.4, [0.92, 0.95, 0.98], TEX.GLASS, 0.35));
-    boxes.push(makeBox(0, 21.8, 0, 2.2, 2.2, 2.2, [1.0, 0.45, 0.16], TEX.SOLID, 0.95));
-
-    [[-10, 0, -10, 3.2, 2.4, 3.2], [10, 0, 10, 3.2, 2.4, 3.2], [-10, 0, 10, 3.2, 2.4, 3.2], [10, 0, -10, 3.2, 2.4, 3.2], [0, 0, -34, 9.0, 3.0, 3.0], [0, 0, 34, 9.0, 3.0, 3.0]]
-      .forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.76, 0.56, 0.34], TEX.CRATE)));
-
-    [{ x: -16, y: 0, z: 0, power: 18.0 }, { x: 16, y: 0, z: 0, power: 18.0 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.6, 0.28, 3.6, [1.0, 0.58, 0.18], TEX.HAZARD, 0.55, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 12, z: -18, radius: 4.4, cooldown: 0 }, { x: 0, y: 12, z: 18, radius: 4.4, cooldown: 0 },
-      { x: 0, y: 3.4, z: -18, radius: 3.2, cooldown: 0 }, { x: 0, y: 3.4, z: 18, radius: 3.2, cooldown: 0 },
-      { x: -20, y: 15, z: 0, radius: 4.2, cooldown: 0 }, { x: 20, y: 15, z: 0, radius: 4.2, cooldown: 0 }
-    );
-
-    return {
-      id: 'canyon', name: '峡谷雷达站 Canyon Base', halfSize, ceiling: 46,
-      skyTop: [0.32, 0.36, 0.62], skyHorizon: [0.96, 0.66, 0.44], fogColor: [0.92, 0.66, 0.46], fogNear: 48, fogFar: 175, sunDir: [0.72, 0.46, 0.52],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -14, y: 0.2, z: -36, yaw: 2.8 }, { x: 14, y: 0.2, z: 36, yaw: -0.3 }, { x: -30, y: 7.4, z: 0, yaw: 1.57 }, { x: 30, y: 7.4, z: 0, yaw: -1.57 }, { x: -14, y: 0.2, z: 36, yaw: 0.3 }, { x: 14, y: 0.2, z: -36, yaw: -2.8 }],
-      teamSpawns: {
-        blue: [
-          { x: -30, y: 0.2, z: -43, yaw: 3.14 }, { x: -18, y: 0.2, z: -43, yaw: 3.14 },
-          { x: -8, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
-          { x: 8, y: 0.2, z: -43, yaw: 3.14 }, { x: 18, y: 0.2, z: -43, yaw: 3.14 },
-          { x: 30, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
-        ],
-        red: [
-          { x: -30, y: 0.2, z: 43, yaw: 0 }, { x: -18, y: 0.2, z: 43, yaw: 0 },
-          { x: -8, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
-          { x: 8, y: 0.2, z: 43, yaw: 0 }, { x: 18, y: 0.2, z: 43, yaw: 0 },
-          { x: 30, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -12, y: 0, z: -20, radius: 5.5 },
-        { id: 'B', x: 12, y: 0, z: 20, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: 0, y: 14, z: -40, yaw: 3.14 }, { x: 0, y: 14, z: 40, yaw: 0 }, { x: -34, y: 16, z: -34, yaw: 2.35 }, { x: 34, y: 16, z: 34, yaw: -0.78 }, { x: 34, y: 16, z: -34, yaw: -2.35 }, { x: -34, y: 16, z: 34, yaw: 0.78 }],
-    };
-  }
-
-  // ===== 4. ARCTIC OUTPOST (Polar Research Station & Glacier Ridge) =====
-  if (mapId === 'arctic') {
-    const SNOW = [0.88, 0.93, 0.98];
-    const ICE = [0.64, 0.84, 0.96];
-    const LAB_WHITE = [0.86, 0.89, 0.93];
-    const RESCUE_ORANGE = [0.94, 0.42, 0.14];
-    const STEEL = [0.34, 0.40, 0.48];
-
-    // Snowfield ground
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, SNOW, TEX.TILE));
-    // Glacial ice perimeter walls
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, 13, 3.0, ICE, TEX.CONCRETE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, 13, 3.0, ICE, TEX.CONCRETE));
-    boxes.push(makeBox(-halfSize, 0, 0, 3.0, 13, halfSize * 2, ICE, TEX.CONCRETE));
-    boxes.push(makeBox(halfSize, 0, 0, 3.0, 13, halfSize * 2, ICE, TEX.CONCRETE));
-
-    // Central Octagonal/Stepped Polar Research Hub (high-contrast rescue orange + white lab!)
-    boxes.push(makeBox(0, 0, 0, 14, 4.4, 14, LAB_WHITE, TEX.CONCRETE));
-    boxes.push(makeBox(0, 4.4, 0, 14.3, 1.0, 14.3, RESCUE_ORANGE, TEX.SOLID, 0.12, false));
-    // Upper glass observation dome & communications beacon
-    boxes.push(makeBox(0, 5.4, 0, 8.6, 4.0, 8.6, [0.36, 0.78, 0.96], TEX.GLASS, 0.25));
-    boxes.push(makeBox(0, 9.4, 0, 9.2, 0.9, 9.2, STEEL, TEX.METAL));
-    boxes.push(makeBox(0, 10.3, 0, 1.4, 11, 1.4, RESCUE_ORANGE, TEX.METAL));
-    boxes.push(makeBox(0, 21.3, 0, 2.2, 1.4, 2.2, [0.22, 0.94, 1.0], TEX.SOLID, 0.95));
-
-    // Stairs onto the central polar lab deck (East & West)
-    addStairs(boxes, -14.5, 0, 0, 4.2, 4.4, 7.5, '+x', 9, STEEL, TEX.METAL);
-    addStairs(boxes, 14.5, 0, 0, 4.2, 4.4, 7.5, '-x', 9, STEEL, TEX.METAL);
-
-    // 4 Modular Polar Habitat Pods (vivid orange-accented Arctic bases!)
-    [[-26, -24], [26, -24], [-26, 24], [26, 24]].forEach(([hx, hz], i) => {
-      boxes.push(makeBox(hx, 0, hz, 14, 5.6, 10, LAB_WHITE, TEX.CONCRETE));
-      boxes.push(makeBox(hx, 4.8, hz, 14.3, 0.9, 10.3, RESCUE_ORANGE, TEX.SOLID, 0.1, false));
-      boxes.push(makeBox(hx, 2.0, hz, 14.2, 1.8, 5.5, [0.34, 0.76, 0.94], TEX.GLASS, 0.2, false));
-      if (i % 2 === 0) {
-        addStairs(boxes, hx, 0, hz + (hz < 0 ? 12.5 : -12.5), 3.8, 5.6, 7.5, hz < 0 ? '-z' : '+z', 11, STEEL, TEX.METAL);
-      }
-    });
-
-    // Elevated Insulated Tube Walkways connecting North & South polar labs
-    boxes.push(makeBox(0, 5.0, -24, 38, 1.0, 3.8, STEEL, TEX.METAL));
-    boxes.push(makeBox(0, 5.0, 24, 38, 1.0, 3.8, STEEL, TEX.METAL));
-
-    // Glacier Icebergs & Supply Crates for crisp mid-lane cover
-    [
-      [-16, 0, -11, 4.4, 3.2, 4.4, ICE, TEX.CONCRETE], [16, 0, 11, 4.4, 3.2, 4.4, ICE, TEX.CONCRETE],
-      [-16, 0, 11, 3.2, 2.4, 3.2, RESCUE_ORANGE, TEX.CRATE], [16, 0, -11, 3.2, 2.4, 3.2, RESCUE_ORANGE, TEX.CRATE],
-      [0, 0, -36, 9.0, 3.4, 4.0, ICE, TEX.CONCRETE], [0, 0, 36, 9.0, 3.4, 4.0, ICE, TEX.CONCRETE],
-      [-36, 0, 0, 5.0, 7.5, 12.0, ICE, TEX.CONCRETE], [36, 0, 0, 5.0, 7.5, 12.0, ICE, TEX.CONCRETE],
-    ].forEach(([x, y, z, w, h, d, col, tex]) => boxes.push(makeBox(x, y, z, w, h, d, col, tex)));
-
-    // Heated Thermal Jump Pads
-    [{ x: 0, y: 0, z: -15, power: 16.5 }, { x: 0, y: 0, z: 15, power: 16.5 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, RESCUE_ORANGE, TEX.HAZARD, 0.5, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 15, z: -24, radius: 4.3, cooldown: 0 }, { x: 0, y: 15, z: 24, radius: 4.3, cooldown: 0 },
-      { x: -24, y: 13, z: 0, radius: 4.2, cooldown: 0 }, { x: 24, y: 13, z: 0, radius: 4.2, cooldown: 0 },
-      { x: 0, y: 24, z: 0, radius: 4.8, cooldown: 0 }
-    );
-
-    return {
-      id: 'arctic', name: '极地科研站 Arctic', halfSize, ceiling: 45,
-      skyTop: [0.34, 0.62, 0.90], skyHorizon: [0.88, 0.94, 0.99], fogColor: [0.86, 0.93, 0.98], fogNear: 48, fogFar: 170, sunDir: [0.48, 0.72, 0.50],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -42, y: 0.2, z: -40, yaw: 2.35 }, { x: 42, y: 0.2, z: -40, yaw: -2.35 }, { x: -42, y: 0.2, z: 40, yaw: 0.78 }, { x: 42, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: 44, yaw: 0 }, { x: -42, y: 0.2, z: -12, yaw: 1.57 }, { x: 42, y: 0.2, z: 12, yaw: -1.57 }],
-      teamSpawns: {
-        blue: [
-          { x: -38, y: 0.2, z: -44, yaw: 3.14 }, { x: -26, y: 0.2, z: -44, yaw: 3.14 },
-          { x: -14, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 14, y: 0.2, z: -44, yaw: 3.14 }, { x: 26, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 38, y: 0.2, z: -44, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
-        ],
-        red: [
-          { x: -38, y: 0.2, z: 44, yaw: 0 }, { x: -26, y: 0.2, z: 44, yaw: 0 },
-          { x: -14, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
-          { x: 14, y: 0.2, z: 44, yaw: 0 }, { x: 26, y: 0.2, z: 44, yaw: 0 },
-          { x: 38, y: 0.2, z: 44, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -26, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 26, y: 0, z: 0, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
-    };
-  }
-
-  // ===== 5. CYBER ALLEY (Midnight Neon District & Elevated Monorail!) =====
-  if (mapId === 'cyber') {
-    const ASPHALT = [0.16, 0.19, 0.25];
-    const TOWER = [0.22, 0.26, 0.34];
-    const CYAN = [0.14, 0.92, 0.98];
-    const AMBER = [1.0, 0.68, 0.16];
-    const CORAL = [0.98, 0.28, 0.38];
-
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, ASPHALT, TEX.TILE));
-    // Illuminated street lane strips
-    boxes.push(makeBox(0, 0, 0, 2.2, 0.08, halfSize * 1.9, CYAN, TEX.SOLID, 0.65, false));
-    boxes.push(makeBox(0, 0, 0, halfSize * 1.9, 0.08, 2.2, AMBER, TEX.SOLID, 0.55, false));
-
-    // Perimeter dark megastructure walls with glowing trim
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, 16, 2.5, TOWER, TEX.CONCRETE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, 16, 2.5, TOWER, TEX.CONCRETE));
-    boxes.push(makeBox(-halfSize, 0, 0, 2.5, 16, halfSize * 2, TOWER, TEX.CONCRETE));
-    boxes.push(makeBox(halfSize, 0, 0, 2.5, 16, halfSize * 2, TOWER, TEX.CONCRETE));
-
-    // 4 Towering Neon District Megablocks framing the central intersection
-    [
-      [-24, -24, 24, CYAN], [24, -24, 20, AMBER],
-      [-24, 24, 20, CORAL], [24, 24, 26, CYAN],
-    ].forEach(([tx, tz, h, neon]) => {
-      boxes.push(makeBox(tx, 0, tz, 18, h, 18, TOWER, TEX.CONCRETE));
-      // Glowing vertical neon billboards on inner faces
-      boxes.push(makeBox(tx + (tx < 0 ? 9.2 : -9.2), 6, tz, 0.4, h - 9, 6.5, neon, TEX.GLASS, 0.85, false));
-      boxes.push(makeBox(tx, 6, tz + (tz < 0 ? 9.2 : -9.2), 6.5, h - 9, 0.4, neon, TEX.GLASS, 0.85, false));
-      // Glowing rooftop halo rim
-      boxes.push(makeBox(tx, h, tz, 18.4, 0.7, 18.4, neon, TEX.SOLID, 0.9, false));
-    });
-
-    // Central Elevated Monorail Viaduct (playable mid-bridge + underpass!)
-    boxes.push(makeBox(0, 5.6, 0, 8.0, 1.2, 74, [0.28, 0.34, 0.42], TEX.METAL));
-    boxes.push(makeBox(-4.2, 6.8, 0, 0.5, 0.9, 74, CYAN, TEX.SOLID, 0.85));
-    boxes.push(makeBox(4.2, 6.8, 0, 0.5, 0.9, 74, CYAN, TEX.SOLID, 0.85));
-    // Viaduct support pylons
-    [-22, 0, 22].forEach((pz) => boxes.push(makeBox(0, 0, pz, 3.6, 5.6, 3.6, TOWER, TEX.CONCRETE)));
-    // Stairs up to central monorail deck (North & South)
-    addStairs(boxes, 0, 0, -45.5, 4.6, 5.6, 8.5, '+z', 11, [0.36, 0.42, 0.50], TEX.METAL);
-    addStairs(boxes, 0, 0, 45.5, 4.6, 5.6, 8.5, '-z', 11, [0.36, 0.42, 0.50], TEX.METAL);
-
-    // High-altitude Neon Sky-Arches spanning East-West for drone slalom!
-    boxes.push(makeBox(0, 15.5, -24, 30, 1.4, 4.2, [0.26, 0.32, 0.40], TEX.METAL));
-    boxes.push(makeBox(0, 15.5, 24, 30, 1.4, 4.2, [0.26, 0.32, 0.40], TEX.METAL));
-
-    // Street-level cyber kiosks & cover blocks
-    [
-      [-12, 0, -10, 3.4, 2.6, 3.4, CORAL], [12, 0, 10, 3.4, 2.6, 3.4, CYAN],
-      [-12, 0, 10, 3.4, 2.6, 3.4, AMBER], [12, 0, -10, 3.4, 2.6, 3.4, CORAL],
-      [-36, 0, 0, 4.2, 3.2, 8.0, TOWER], [36, 0, 0, 4.2, 3.2, 8.0, TOWER],
-    ].forEach(([x, y, z, w, h, d, col]) => boxes.push(makeBox(x, y, z, w, h, d, col, TEX.GLASS, 0.28)));
-
-    [{ x: -12, y: 0, z: 0, power: 18.5 }, { x: 12, y: 0, z: 0, power: 18.5 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, CYAN, TEX.HAZARD, 0.7, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 11.5, z: -24, radius: 4.3, cooldown: 0 }, { x: 0, y: 11.5, z: 24, radius: 4.3, cooldown: 0 },
-      { x: 0, y: 12.5, z: 0, radius: 4.5, cooldown: 0 }, { x: -24, y: 12, z: 0, radius: 4.0, cooldown: 0 },
-      { x: 24, y: 12, z: 0, radius: 4.0, cooldown: 0 }
-    );
-
-    return {
-      id: 'cyber', name: '霓虹夜市 Cyber Alley', halfSize, ceiling: 48,
-      skyTop: [0.05, 0.11, 0.20], skyHorizon: [0.12, 0.24, 0.36], fogColor: [0.10, 0.20, 0.30], fogNear: 44, fogFar: 165, sunDir: [0.35, 0.85, 0.40],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -42, y: 0.2, z: -42, yaw: 2.35 }, { x: 42, y: 0.2, z: -42, yaw: -2.35 }, { x: -42, y: 0.2, z: 42, yaw: 0.78 }, { x: 42, y: 0.2, z: 42, yaw: -0.78 }, { x: -40, y: 0.2, z: 0, yaw: 1.57 }, { x: 40, y: 0.2, z: 0, yaw: -1.57 }, { x: 0, y: 7.0, z: -32, yaw: 3.14 }, { x: 0, y: 7.0, z: 32, yaw: 0 }],
-      teamSpawns: {
-        blue: [
-          { x: -40, y: 0.2, z: -44, yaw: 3.14 }, { x: -30, y: 0.2, z: -44, yaw: 3.14 },
-          { x: -20, y: 0.2, z: -44, yaw: 3.14 }, { x: -10, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 10, y: 0.2, z: -44, yaw: 3.14 }, { x: 20, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 30, y: 0.2, z: -44, yaw: 3.14 }, { x: 40, y: 0.2, z: -44, yaw: 3.14 },
-        ],
-        red: [
-          { x: -40, y: 0.2, z: 44, yaw: 0 }, { x: -30, y: 0.2, z: 44, yaw: 0 },
-          { x: -20, y: 0.2, z: 44, yaw: 0 }, { x: -10, y: 0.2, z: 44, yaw: 0 },
-          { x: 10, y: 0.2, z: 44, yaw: 0 }, { x: 20, y: 0.2, z: 44, yaw: 0 },
-          { x: 30, y: 0.2, z: 44, yaw: 0 }, { x: 40, y: 0.2, z: 44, yaw: 0 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -24, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 24, y: 0, z: 0, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
-    };
-  }
-
-  // ===== 6. JUNGLE TEMPLE (Stepped Ancient Ziggurat & Mossy Stone Ruins) =====
-  if (mapId === 'temple') {
-    const MOSS_GROUND = [0.28, 0.44, 0.26];
-    const STONE = [0.56, 0.58, 0.50];
-    const STONE_DARK = [0.42, 0.46, 0.38];
-    const GOLD = [0.94, 0.76, 0.22];
-    const JADE = [0.18, 0.78, 0.56];
-
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, MOSS_GROUND, TEX.TILE));
-    // Ancient stone temple enclosure walls
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, 12, 3.0, STONE_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, 12, 3.0, STONE_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(-halfSize, 0, 0, 3.0, 12, halfSize * 2, STONE_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(halfSize, 0, 0, 3.0, 12, halfSize * 2, STONE_DARK, TEX.SANDSTONE));
-
-    // Grand Central Stepped Pyramid (Ziggurat - climbable from all 4 cardinal sides!)
-    boxes.push(makeBox(0, 0, 0, 22, 2.8, 22, STONE, TEX.SANDSTONE));
-    boxes.push(makeBox(0, 2.8, 0, 15, 2.8, 15, STONE_DARK, TEX.SANDSTONE));
-    boxes.push(makeBox(0, 5.6, 0, 9, 2.8, 9, STONE, TEX.SANDSTONE));
-    // Golden Sanctuary Altar at summit!
-    boxes.push(makeBox(0, 8.4, 0, 4.6, 0.9, 4.6, GOLD, TEX.SOLID, 0.35));
-    [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
-      boxes.push(makeBox(px, 9.3, pz, 0.9, 4.6, 0.9, STONE, TEX.SANDSTONE));
-    });
-    boxes.push(makeBox(0, 13.9, 0, 5.6, 1.1, 5.6, GOLD, TEX.SANDSTONE, 0.22));
-    boxes.push(makeBox(0, 10.6, 0, 1.6, 1.6, 1.6, JADE, TEX.SOLID, 0.95));
-
-    // 4 Grand Pyramid Staircases ascending all 3 tiers (0 -> 8.4m)
-    addStairs(boxes, 0, 0, 18.5, 4.6, 8.4, 14.0, '-z', 16, STONE, TEX.SANDSTONE);
-    addStairs(boxes, 0, 0, -18.5, 4.6, 8.4, 14.0, '+z', 16, STONE, TEX.SANDSTONE);
-    addStairs(boxes, 18.5, 0, 0, 4.6, 8.4, 14.0, '-x', 16, STONE, TEX.SANDSTONE);
-    addStairs(boxes, -18.5, 0, 0, 4.6, 8.4, 14.0, '+x', 16, STONE, TEX.SANDSTONE);
-
-    // 4 Corner Ancient Ruin Archways & Monoliths
-    [[-30, -30], [30, -30], [-30, 30], [30, 30]].forEach(([rx, rz]) => {
-      boxes.push(makeBox(rx - 5, 0, rz, 3.2, 11, 3.2, STONE_DARK, TEX.SANDSTONE));
-      boxes.push(makeBox(rx + 5, 0, rz, 3.2, 11, 3.2, STONE_DARK, TEX.SANDSTONE));
-      boxes.push(makeBox(rx, 9.2, rz, 14, 2.2, 4.0, STONE, TEX.SANDSTONE));
-      boxes.push(makeBox(rx, 11.4, rz, 10, 0.8, 3.0, GOLD, TEX.SOLID, 0.2, false));
-    });
-
-    // Jungle Trees (blocky trunks + vibrant canopy blocks) & Ruin Cover
-    [[-28, 0, -6], [28, 0, 6], [-28, 0, 6], [28, 0, -6], [-6, 0, -34], [6, 0, 34]].forEach(([tx, ty, tz]) => {
-      boxes.push(makeBox(tx, ty, tz, 1.8, 8.5, 1.8, [0.42, 0.28, 0.16], TEX.CRATE));
-      boxes.push(makeBox(tx, 7.5, tz, 6.8, 3.4, 6.8, [0.18, 0.48, 0.22], TEX.CONCRETE));
-      boxes.push(makeBox(tx, 10.9, tz, 4.4, 2.2, 4.4, [0.24, 0.58, 0.26], TEX.CONCRETE));
-    });
-
-    // Jade Jump Pads launching up to the pyramid summit
-    [{ x: -16, y: 0, z: -16, power: 18.0 }, { x: 16, y: 0, z: 16, power: 18.0 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.4, 0.28, 3.4, JADE, TEX.HAZARD, 0.55, false));
-    });
-
-    boostRings.push(
-      { x: 0, y: 19, z: 0, radius: 4.8, cooldown: 0 },
-      { x: -30, y: 5.5, z: -30, radius: 3.6, cooldown: 0 }, { x: 30, y: 5.5, z: 30, radius: 3.6, cooldown: 0 },
-      { x: -30, y: 5.5, z: 30, radius: 3.6, cooldown: 0 }, { x: 30, y: 5.5, z: -30, radius: 3.6, cooldown: 0 }
-    );
-
-    return {
-      id: 'temple', name: '丛林神庙 Jungle Temple', halfSize, ceiling: 46,
-      skyTop: [0.22, 0.56, 0.62], skyHorizon: [0.76, 0.88, 0.78], fogColor: [0.70, 0.84, 0.74], fogNear: 46, fogFar: 170, sunDir: [0.55, 0.78, 0.30],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -40, y: 0.2, z: -40, yaw: 2.35 }, { x: 40, y: 0.2, z: -40, yaw: -2.35 }, { x: -40, y: 0.2, z: 40, yaw: 0.78 }, { x: 40, y: 0.2, z: 40, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
-      teamSpawns: {
-        blue: [
-          { x: -36, y: 0.2, z: -44, yaw: 3.14 }, { x: -24, y: 0.2, z: -44, yaw: 3.14 },
-          { x: -14, y: 0.2, z: -44, yaw: 3.14 }, { x: 0, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 14, y: 0.2, z: -44, yaw: 3.14 }, { x: 24, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 36, y: 0.2, z: -44, yaw: 3.14 }, { x: -44, y: 0.2, z: -34, yaw: 2.4 },
-        ],
-        red: [
-          { x: -36, y: 0.2, z: 44, yaw: 0 }, { x: -24, y: 0.2, z: 44, yaw: 0 },
-          { x: -14, y: 0.2, z: 44, yaw: 0 }, { x: 0, y: 0.2, z: 44, yaw: 0 },
-          { x: 14, y: 0.2, z: 44, yaw: 0 }, { x: 24, y: 0.2, z: 44, yaw: 0 },
-          { x: 36, y: 0.2, z: 44, yaw: 0 }, { x: 44, y: 0.2, z: 34, yaw: -0.7 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -41, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 41, y: 0, z: 0, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 38, y: 14, z: 38, yaw: -0.78 }, { x: 38, y: 15, z: -38, yaw: -2.35 }, { x: -38, y: 15, z: 38, yaw: 0.78 }, { x: 0, y: 18, z: -40, yaw: 3.14 }, { x: 0, y: 18, z: 40, yaw: 0 }],
-    };
-  }
-
-  // ===== 7. CARRIER DECK (Naval Aircraft Carrier Flight Deck & Command Island) =====
-  if (mapId === 'carrier') {
-    const DECK = [0.26, 0.29, 0.34];
-    const HULL = [0.42, 0.47, 0.54];
-    const JET_GREY = [0.52, 0.58, 0.64];
-    const STRIPE = [0.96, 0.84, 0.24];
-
-    // Flight deck floor + runway centerline markings
-    boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, DECK, TEX.TILE));
-    for (let z = -42; z <= 42; z += 12) {
-      boxes.push(makeBox(-8, 0, z, 1.4, 0.08, 6.2, STRIPE, TEX.SOLID, 0.25, false));
-    }
-    boxes.push(makeBox(-24, 0, 0, 1.0, 0.08, 96, [0.92, 0.94, 0.96], TEX.SOLID, 0.15, false));
-    boxes.push(makeBox(10, 0, 0, 1.0, 0.08, 96, [0.92, 0.94, 0.96], TEX.SOLID, 0.15, false));
-
-    // Low naval safety rails / blast deflectors on deck edges
-    boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, 2.2, 2.0, HULL, TEX.METAL));
-    boxes.push(makeBox(0, 0, halfSize, halfSize * 2, 2.2, 2.0, HULL, TEX.METAL));
-    boxes.push(makeBox(-halfSize, 0, 0, 2.0, 2.2, halfSize * 2, HULL, TEX.METAL));
-    boxes.push(makeBox(halfSize, 0, 0, 2.0, 2.2, halfSize * 2, HULL, TEX.METAL));
-
-    // Iconic Starboard Command Island / Conning Tower (East side!)
-    boxes.push(makeBox(30, 0, 0, 14, 7.0, 32, HULL, TEX.CONCRETE));
-    boxes.push(makeBox(30, 7.0, -2, 11, 7.5, 20, [0.48, 0.54, 0.60], TEX.METAL));
-    // Glowing Navigation Bridge Windows
-    boxes.push(makeBox(24.3, 9.5, -2, 0.5, 3.0, 17, [0.22, 0.86, 0.98], TEX.GLASS, 0.55, false));
-    boxes.push(makeBox(30, 9.5, -12.2, 9.5, 3.0, 0.5, [0.22, 0.86, 0.98], TEX.GLASS, 0.55, false));
-    // Radar Mast & Satcom Dome atop Island
-    boxes.push(makeBox(30, 14.5, -4, 3.4, 12, 3.4, [0.36, 0.42, 0.48], TEX.METAL));
-    boxes.push(makeBox(30, 22, -4, 9.0, 1.6, 1.2, [0.92, 0.94, 0.96], TEX.SOLID, 0.3));
-    boxes.push(makeBox(30, 26.5, -4, 1.6, 1.6, 1.6, [1.0, 0.30, 0.20], TEX.SOLID, 0.95));
-    // Climbable stairs onto Carrier Island mid-deck
-    addStairs(boxes, 30, 0, 24.5, 4.4, 7.0, 8.5, '-z', 14, [0.38, 0.44, 0.50], TEX.METAL);
-
-    // 3 Parked Voxel Tactical Fighter Jets on the deck (usable as dramatic cover!)
-    [
-      { x: -28, z: -24, yaw: 0 },
-      { x: -28, z: 22, yaw: 0 },
-      { x: 4, z: -30, yaw: 0 },
-    ].forEach((j) => {
-      // Fuselage
-      boxes.push(makeBox(j.x, 0.6, j.z, 2.8, 1.8, 12.5, JET_GREY, TEX.METAL));
-      // Swept Wing Block
-      boxes.push(makeBox(j.x, 1.0, j.z + 1.0, 11.5, 0.7, 4.6, [0.46, 0.52, 0.58], TEX.METAL));
-      // Cockpit Canopy
-      boxes.push(makeBox(j.x, 2.4, j.z - 2.2, 1.6, 1.1, 3.6, [0.24, 0.78, 0.96], TEX.GLASS, 0.35));
-      // Twin Tail Fins
-      boxes.push(makeBox(j.x - 1.2, 2.4, j.z + 4.8, 0.5, 2.8, 2.6, [0.92, 0.34, 0.22], TEX.SOLID));
-      boxes.push(makeBox(j.x + 1.2, 2.4, j.z + 4.8, 0.5, 2.8, 2.6, [0.92, 0.34, 0.22], TEX.SOLID));
-    });
-
-    // Jet Blast Deflector Ramp + Ordnance Crates + Deck Munitions Tow Trucks
-    boxes.push(makeBox(-8, 0, -6, 10, 2.4, 1.6, STRIPE, TEX.HAZARD));
-    boxes.push(makeBox(-8, 0, 10, 10, 2.4, 1.6, STRIPE, TEX.HAZARD));
-    [[-14, 0, 2, 3.4, 2.2, 3.4], [6, 0, 16, 4.2, 2.4, 2.6], [10, 0, -4, 3.2, 2.6, 5.2], [-34, 0, 0, 4.8, 2.8, 4.8]]
-      .forEach(([x, y, z, w, h, d]) => boxes.push(makeBox(x, y, z, w, h, d, [0.78, 0.58, 0.34], TEX.CRATE)));
-
-    // Steam Catapult Launch Jump Pads!
-    [{ x: -8, y: 0, z: -26, power: 19.0 }, { x: -8, y: 0, z: 26, power: 19.0 }].forEach((p) => {
-      jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 4.0, 0.28, 4.0, [0.22, 0.88, 0.98], TEX.HAZARD, 0.6, false));
-    });
-
-    boostRings.push(
-      { x: -8, y: 10, z: -22, radius: 4.5, cooldown: 0 }, { x: -8, y: 10, z: 22, radius: 4.5, cooldown: 0 },
-      { x: -8, y: 16, z: 0, radius: 4.8, cooldown: 0 }, { x: 16, y: 14, z: -12, radius: 4.2, cooldown: 0 },
-      { x: 30, y: 21, z: 16, radius: 4.4, cooldown: 0 }
-    );
-
-    return {
-      id: 'carrier', name: '航空母舰 Carrier Deck', halfSize, ceiling: 48,
-      skyTop: [0.16, 0.46, 0.84], skyHorizon: [0.68, 0.86, 0.96], fogColor: [0.64, 0.82, 0.94], fogNear: 58, fogFar: 195, sunDir: [0.50, 0.82, -0.28],
-      boxes, jumpPads, boostRings,
-      infantrySpawns: [{ x: -40, y: 0.2, z: -42, yaw: 2.35 }, { x: 16, y: 0.2, z: -42, yaw: -2.6 }, { x: -40, y: 0.2, z: 42, yaw: 0.78 }, { x: 16, y: 0.2, z: 42, yaw: -0.5 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 30, y: 7.2, z: 12, yaw: -1.57 }, { x: -8, y: 0.2, z: -42, yaw: 3.14 }, { x: -8, y: 0.2, z: 42, yaw: 0 }],
-      teamSpawns: {
-        blue: [
-          { x: -40, y: 0.2, z: -44, yaw: 3.14 }, { x: -28, y: 0.2, z: -44, yaw: 3.14 },
-          { x: -16, y: 0.2, z: -44, yaw: 3.14 }, { x: -6, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 6, y: 0.2, z: -44, yaw: 3.14 }, { x: 18, y: 0.2, z: -44, yaw: 3.14 },
-          { x: 30, y: 0.2, z: -44, yaw: 3.14 }, { x: 40, y: 0.2, z: -44, yaw: 3.14 },
-        ],
-        red: [
-          { x: -40, y: 0.2, z: 44, yaw: 0 }, { x: -28, y: 0.2, z: 44, yaw: 0 },
-          { x: -16, y: 0.2, z: 44, yaw: 0 }, { x: -6, y: 0.2, z: 44, yaw: 0 },
-          { x: 6, y: 0.2, z: 44, yaw: 0 }, { x: 18, y: 0.2, z: 44, yaw: 0 },
-          { x: 30, y: 0.2, z: 44, yaw: 0 }, { x: 40, y: 0.2, z: 44, yaw: 0 },
-        ],
-      },
-      bombSites: [
-        { id: 'A', x: -23, y: 0, z: 0, radius: 5.5 },
-        { id: 'B', x: 17, y: 0, z: 5, radius: 5.5 },
-      ],
-      droneSpawns: [{ x: -38, y: 14, z: -38, yaw: 2.35 }, { x: 20, y: 15, z: 38, yaw: -0.6 }, { x: 20, y: 15, z: -38, yaw: -2.4 }, { x: -38, y: 14, z: 38, yaw: 0.78 }, { x: -8, y: 18, z: -42, yaw: 3.14 }, { x: -8, y: 18, z: 42, yaw: 0 }],
-    };
-  }
-
-  // ===== 8. DEFAULT: SANDSTORM OUTPOST =====
-  boxes.push(makeBox(0, -2, 0, halfSize * 2, 2, halfSize * 2, [0.78, 0.72, 0.60], TEX.TILE));
-  const wallH = 10;
-  boxes.push(makeBox(0, 0, -halfSize, halfSize * 2, wallH, 2.5, [0.84, 0.75, 0.58], TEX.SANDSTONE));
-  boxes.push(makeBox(0, 0, halfSize, halfSize * 2, wallH, 2.5, [0.84, 0.75, 0.58], TEX.SANDSTONE));
-  boxes.push(makeBox(-halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.84, 0.75, 0.58], TEX.SANDSTONE));
-  boxes.push(makeBox(halfSize, 0, 0, 2.5, wallH, halfSize * 2, [0.84, 0.75, 0.58], TEX.SANDSTONE));
-
-  boxes.push(makeBox(0, 0, 0, 7, 4.2, 7, [0.82, 0.74, 0.59], TEX.SANDSTONE));
-  boxes.push(makeBox(0, 4.2, 0, 4.6, 3.0, 4.6, [0.76, 0.56, 0.34], TEX.CRATE));
-  boxes.push(makeBox(-5.2, 0, 0, 3.0, 2.2, 3.2, [0.78, 0.58, 0.35], TEX.CRATE));
-  boxes.push(makeBox(5.2, 0, 0, 3.0, 2.2, 3.2, [0.78, 0.58, 0.35], TEX.CRATE));
-
-  boxes.push(makeBox(-12, 0, -22, 10, 6.2, 8, [0.86, 0.77, 0.60], TEX.SANDSTONE));
-  boxes.push(makeBox(12, 0, -22, 10, 6.2, 8, [0.86, 0.77, 0.60], TEX.SANDSTONE));
-  boxes.push(makeBox(0, 4.6, -22, 14, 1.6, 8, [0.74, 0.66, 0.52], TEX.CONCRETE));
-  boxes.push(makeBox(-9, 6.2, -18.5, 10, 1.1, 0.9, [0.80, 0.72, 0.56], TEX.SANDSTONE));
-  boxes.push(makeBox(9, 6.2, -18.5, 10, 1.1, 0.9, [0.80, 0.72, 0.56], TEX.SANDSTONE));
-  addStairs(boxes, -26.5, 0, -22, 4.2, 6.2, 9.5, '+x', 12, [0.68, 0.64, 0.56], TEX.CONCRETE);
-
-  boxes.push(makeBox(-12, 0, 22, 10, 6.2, 8, [0.86, 0.77, 0.60], TEX.SANDSTONE));
-  boxes.push(makeBox(12, 0, 22, 10, 6.2, 8, [0.86, 0.77, 0.60], TEX.SANDSTONE));
-  boxes.push(makeBox(0, 4.6, 22, 14, 1.6, 8, [0.74, 0.66, 0.52], TEX.CONCRETE));
-  boxes.push(makeBox(-9, 6.2, 18.5, 10, 1.1, 0.9, [0.80, 0.72, 0.56], TEX.SANDSTONE));
-  boxes.push(makeBox(9, 6.2, 18.5, 10, 1.1, 0.9, [0.80, 0.72, 0.56], TEX.SANDSTONE));
-  addStairs(boxes, 26.5, 0, 22, 4.2, 6.2, 9.5, '-x', 12, [0.68, 0.64, 0.56], TEX.CONCRETE);
-
-  boxes.push(makeBox(-28, 0, 0, 11, 5.2, 22, [0.64, 0.67, 0.70], TEX.CONCRETE));
-  boxes.push(makeBox(-28, 5.2, -9, 11, 7.5, 4, [0.80, 0.72, 0.57], TEX.SANDSTONE));
-  addStairs(boxes, -28, 0, 19.2, 4.2, 5.2, 8.2, '-z', 10, [0.56, 0.60, 0.64], TEX.METAL);
-
-  boxes.push(makeBox(28, 0, 0, 11, 5.2, 22, [0.64, 0.67, 0.70], TEX.CONCRETE));
-  boxes.push(makeBox(28, 5.2, 9, 11, 7.5, 4, [0.80, 0.72, 0.57], TEX.SANDSTONE));
-  addStairs(boxes, 28, 0, -19.2, 4.2, 5.2, 8.2, '+z', 10, [0.56, 0.60, 0.64], TEX.METAL);
-
-  [
-    [-14, 0, -8, 2.8, 2.3, 2.8, [0.78, 0.57, 0.34], TEX.CRATE], [14, 0, 8, 2.8, 2.3, 2.8, [0.78, 0.57, 0.34], TEX.CRATE],
-    [-14, 0, 8, 4.2, 1.8, 1.6, [0.68, 0.66, 0.62], TEX.CONCRETE], [14, 0, -8, 4.2, 1.8, 1.6, [0.68, 0.66, 0.62], TEX.CONCRETE],
-    [0, 0, -35, 8.0, 2.6, 2.4, [0.78, 0.57, 0.34], TEX.CRATE], [0, 0, 35, 8.0, 2.6, 2.4, [0.78, 0.57, 0.34], TEX.CRATE],
-    [-38, 0, -28, 5.0, 3.6, 5.0, [0.82, 0.74, 0.58], TEX.SANDSTONE], [38, 0, 28, 5.0, 3.6, 5.0, [0.82, 0.74, 0.58], TEX.SANDSTONE],
-    [-38, 0, 28, 3.2, 2.6, 3.2, [0.78, 0.57, 0.34], TEX.CRATE], [38, 0, -28, 3.2, 2.6, 3.2, [0.78, 0.57, 0.34], TEX.CRATE],
-  ].forEach(([x, y, z, w, h, d, col, tex]) => boxes.push(makeBox(x, y, z, w, h, d, col, tex)));
-
-  [{ x: -16, y: 0, z: 0, power: 15.5 }, { x: 16, y: 0, z: 0, power: 15.5 }].forEach((p) => {
-    jumpPads.push(p); boxes.push(makeBox(p.x, 0, p.z, 3.2, 0.28, 3.2, [0.95, 0.74, 0.16], TEX.HAZARD, 0.45, false));
-  });
-
-  boostRings.push(
-    { x: 0, y: 12, z: 0, radius: 4.4, cooldown: 0 }, { x: 0, y: 11, z: -22, radius: 4.0, cooldown: 0 },
-    { x: 0, y: 11, z: 22, radius: 4.0, cooldown: 0 }, { x: -28, y: 12, z: 0, radius: 4.0, cooldown: 0 },
-    { x: 28, y: 12, z: 0, radius: 4.0, cooldown: 0 }
-  );
-
-  return {
-    id: 'sandstorm', name: '沙尘前哨 Sandstorm', halfSize, ceiling: 42,
-    skyTop: [0.28, 0.58, 0.90], skyHorizon: [0.94, 0.87, 0.74], fogColor: [0.90, 0.84, 0.73], fogNear: 52, fogFar: 175, sunDir: [0.58, 0.76, 0.28],
-    boxes, jumpPads, boostRings,
-    infantrySpawns: [{ x: -38, y: 0.2, z: -38, yaw: 2.35 }, { x: 38, y: 0.2, z: -38, yaw: -2.35 }, { x: -38, y: 0.2, z: 38, yaw: 0.78 }, { x: 38, y: 0.2, z: 38, yaw: -0.78 }, { x: 0, y: 0.2, z: -42, yaw: 3.14 }, { x: 0, y: 0.2, z: 42, yaw: 0 }, { x: -42, y: 0.2, z: 0, yaw: 1.57 }, { x: 42, y: 0.2, z: 0, yaw: -1.57 }],
-    teamSpawns: {
-      blue: [
-        { x: -34, y: 0.2, z: -43, yaw: 3.14 }, { x: -22, y: 0.2, z: -43, yaw: 3.14 },
-        { x: -10, y: 0.2, z: -43, yaw: 3.14 }, { x: 0, y: 0.2, z: -43, yaw: 3.14 },
-        { x: 10, y: 0.2, z: -43, yaw: 3.14 }, { x: 22, y: 0.2, z: -43, yaw: 3.14 },
-        { x: 34, y: 0.2, z: -43, yaw: 3.14 }, { x: -44, y: 0.2, z: -38, yaw: 2.4 },
-      ],
-      red: [
-        { x: -34, y: 0.2, z: 43, yaw: 0 }, { x: -22, y: 0.2, z: 43, yaw: 0 },
-        { x: -10, y: 0.2, z: 43, yaw: 0 }, { x: 0, y: 0.2, z: 43, yaw: 0 },
-        { x: 10, y: 0.2, z: 43, yaw: 0 }, { x: 22, y: 0.2, z: 43, yaw: 0 },
-        { x: 34, y: 0.2, z: 43, yaw: 0 }, { x: 44, y: 0.2, z: 38, yaw: -0.7 },
-      ],
-    },
-    bombSites: [
-      { id: 'A', x: -42, y: 0, z: -4, radius: 5.5 },
-      { id: 'B', x: 42, y: 0, z: 4, radius: 5.5 },
-    ],
-    droneSpawns: [{ x: -36, y: 11, z: -36, yaw: 2.35 }, { x: 36, y: 11, z: 36, yaw: -0.78 }, { x: 36, y: 11, z: -36, yaw: -2.35 }, { x: -36, y: 11, z: 36, yaw: 0.78 }, { x: 0, y: 14, z: -38, yaw: 3.14 }, { x: 0, y: 14, z: 38, yaw: 0 }],
   };
 }
 
@@ -3745,9 +4181,11 @@ class VoxelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-    // Static world buffer
-    this.staticBuf = gl.createBuffer();
-    this.staticVertCount = 0;
+    // Chunked static world buffers (frustum + distance LOD culled for smooth 400m x 400m rendering)
+    this.globalStatic = { buf: null, count: 0 };
+    this.staticChunks = [];
+    this.frustumPlanes = new Float32Array(24); // 6 planes * 4 floats (a,b,c,d)
+    this.lastRenderStats = { chunksDrawn: 0, totalChunks: 0, staticVertsDrawn: 0 };
 
     // Dynamic world buffer (preallocated for zero GC)
     this.maxDynVerts = 48000;
@@ -3968,25 +4406,123 @@ class VoxelRenderer {
     return { width: this.canvas.width, height: this.canvas.height, aspect: w / h };
   }
 
-  // Compile static map boxes into one GPU buffer
-  buildStaticWorld(boxes) {
-    const vertsPerBox = 36;
-    const arr = new Float32Array(boxes.length * vertsPerBox * FLOATS_PER_VERT);
+  _disposeStaticChunks() {
+    const gl = this.gl;
+    if (this.globalStatic.buf) { gl.deleteBuffer(this.globalStatic.buf); this.globalStatic.buf = null; }
+    this.globalStatic.count = 0;
+    for (const ch of this.staticChunks) {
+      if (ch.mainBuf) gl.deleteBuffer(ch.mainBuf);
+      if (ch.detailBuf) gl.deleteBuffer(ch.detailBuf);
+    }
+    this.staticChunks = [];
+  }
+
+  _uploadBoxList(list) {
+    if (!list.length) return { buf: null, count: 0 };
+    const maxVerts = list.length * 36;
+    const arr = new Float32Array(maxVerts * FLOATS_PER_VERT);
     let count = 0;
-    for (let i = 0; i < boxes.length; i++) {
-      const b = boxes[i];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      // Skip hidden -Y bottom faces on boxes sitting directly on the ground plane
+      const skipBottom = b.minY <= 0.03 && b.minY >= -0.05;
       count = this._writeBox(
-        arr, count, boxes.length * vertsPerBox,
+        arr, count, maxVerts,
         b.x, b.y, b.z, b.w, b.h, b.d,
         0, 0, 0,
         b.color[0], b.color[1], b.color[2], 1.0,
-        b.tex, b.emissive || 0
+        b.tex, b.emissive || 0,
+        skipBottom
       );
     }
-    this.staticVertCount = count;
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuf);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, arr.subarray(0, count * FLOATS_PER_VERT), gl.STATIC_DRAW);
+    return { buf, count };
+  }
+
+  // Compile static map boxes into 64m spatial chunks (main + detail LOD) + global ground/landmark chunk
+  buildStaticWorld(boxes) {
+    this._disposeStaticChunks();
+    const CHUNK_SIZE = 64;
+    const globalList = [];
+    const chunkMap = new Map();
+
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      // Ground plane, huge road strips, perimeter walls, and tall skyline landmarks (>14m) stay always visible
+      if (b.w >= 68 || b.d >= 68 || b.maxY >= 14.5) {
+        globalList.push(b);
+        continue;
+      }
+      const cx = Math.floor(b.x / CHUNK_SIZE);
+      const cz = Math.floor(b.z / CHUNK_SIZE);
+      const key = `${cx},${cz}`;
+      let entry = chunkMap.get(key);
+      if (!entry) {
+        entry = {
+          minX: Infinity, minY: Infinity, minZ: Infinity,
+          maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity,
+          main: [], detail: [],
+        };
+        chunkMap.set(key, entry);
+      }
+      if (b.minX < entry.minX) entry.minX = b.minX;
+      if (b.minY < entry.minY) entry.minY = b.minY;
+      if (b.minZ < entry.minZ) entry.minZ = b.minZ;
+      if (b.maxX > entry.maxX) entry.maxX = b.maxX;
+      if (b.maxY > entry.maxY) entry.maxY = b.maxY;
+      if (b.maxZ > entry.maxZ) entry.maxZ = b.maxZ;
+
+      const isDetail = Math.max(b.w, b.d) < 6.4 && b.h < 4.2 && b.maxY < 10;
+      if (isDetail) entry.detail.push(b);
+      else entry.main.push(b);
+    }
+
+    this.globalStatic = this._uploadBoxList(globalList);
+    for (const entry of chunkMap.values()) {
+      const m = this._uploadBoxList(entry.main);
+      const d = this._uploadBoxList(entry.detail);
+      if (m.count === 0 && d.count === 0) continue;
+      this.staticChunks.push({
+        minX: entry.minX, minY: entry.minY, minZ: entry.minZ,
+        maxX: entry.maxX, maxY: entry.maxY, maxZ: entry.maxZ,
+        cx: (entry.minX + entry.maxX) * 0.5,
+        cz: (entry.minZ + entry.maxZ) * 0.5,
+        radius: Math.hypot((entry.maxX - entry.minX) * 0.5, (entry.maxZ - entry.minZ) * 0.5),
+        mainBuf: m.buf, mainCount: m.count,
+        detailBuf: d.buf, detailCount: d.count,
+      });
+    }
+  }
+
+  _extractFrustumPlanes(m) {
+    const p = this.frustumPlanes;
+    // Left: row3 + row0
+    p[0] = m[3] + m[0]; p[1] = m[7] + m[4]; p[2] = m[11] + m[8]; p[3] = m[15] + m[12];
+    // Right: row3 - row0
+    p[4] = m[3] - m[0]; p[5] = m[7] - m[4]; p[6] = m[11] - m[8]; p[7] = m[15] - m[12];
+    // Bottom: row3 + row1
+    p[8] = m[3] + m[1]; p[9] = m[7] + m[5]; p[10] = m[11] + m[9]; p[11] = m[15] + m[13];
+    // Top: row3 - row1
+    p[12] = m[3] - m[1]; p[13] = m[7] - m[5]; p[14] = m[11] - m[9]; p[15] = m[15] - m[13];
+    // Near: row3 + row2
+    p[16] = m[3] + m[2]; p[17] = m[7] + m[6]; p[18] = m[11] + m[10]; p[19] = m[15] + m[14];
+    // Far: row3 - row2
+    p[20] = m[3] - m[2]; p[21] = m[7] - m[6]; p[22] = m[11] - m[10]; p[23] = m[15] - m[14];
+  }
+
+  _aabbInFrustum(minX, minY, minZ, maxX, maxY, maxZ) {
+    const p = this.frustumPlanes;
+    for (let i = 0; i < 24; i += 4) {
+      const nx = p[i], ny = p[i + 1], nz = p[i + 2], d = p[i + 3];
+      const px = nx >= 0 ? maxX : minX;
+      const py = ny >= 0 ? maxY : minY;
+      const pz = nz >= 0 ? maxZ : minZ;
+      if (nx * px + ny * py + nz * pz + d < 0) return false;
+    }
+    return true;
   }
 
   beginFrame() {
@@ -4082,8 +4618,9 @@ class VoxelRenderer {
     return count + 12;
   }
 
-  _writeBox(arr, count, maxVerts, cx, cy, cz, w, h, d, yaw, pitch, roll, r, g, b, a, texId, emissive) {
-    if (count + 36 > maxVerts) return count;
+  _writeBox(arr, count, maxVerts, cx, cy, cz, w, h, d, yaw, pitch, roll, r, g, b, a, texId, emissive, skipBottom = false) {
+    const needed = skipBottom ? 30 : 36;
+    if (count + needed > maxVerts) return count;
     const pad = 0.015;
     const u0 = (texId + pad) / NUM_TILES;
     const u1 = (texId + 1 - pad) / NUM_TILES;
@@ -4119,6 +4656,7 @@ class VoxelRenderer {
     let off = count * FLOATS_PER_VERT;
 
     for (let f = 0; f < 6; f++) {
+      if (skipBottom && f === 1) continue;
       const face = CUBE_FACES[f];
       let nx = face.n[0], ny = face.n[1], nz = face.n[2];
       if (hasRot) {
@@ -4155,7 +4693,7 @@ class VoxelRenderer {
         arr[off++] = emissive;
       }
     }
-    return count + 36;
+    return count + needed;
   }
 
   _bindMeshAttribs(buf) {
@@ -4210,11 +4748,38 @@ class VoxelRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.uniform1i(this.loc.uAtlas, 0);
 
-    // Static world
-    if (this.staticVertCount > 0) {
-      this._bindMeshAttribs(this.staticBuf);
-      gl.drawArrays(gl.TRIANGLES, 0, this.staticVertCount);
+    // Static world: always-visible global ground/landmarks + frustum & distance-LOD culled 64m chunks
+    let chunksDrawn = 0;
+    let staticVertsDrawn = 0;
+    if (this.globalStatic.count > 0 && this.globalStatic.buf) {
+      this._bindMeshAttribs(this.globalStatic.buf);
+      gl.drawArrays(gl.TRIANGLES, 0, this.globalStatic.count);
+      staticVertsDrawn += this.globalStatic.count;
     }
+
+    this._extractFrustumPlanes(viewProj);
+    const maxMainDist = Math.max(295, (map.fogFar || 320) * 0.92);
+    const maxDetailDist = 165;
+    for (let i = 0; i < this.staticChunks.length; i++) {
+      const ch = this.staticChunks[i];
+      const dist = Math.hypot(ch.cx - camPos.x, ch.cz - camPos.z) - ch.radius;
+      if (dist > maxMainDist) continue;
+      if (!this._aabbInFrustum(ch.minX, ch.minY, ch.minZ, ch.maxX, ch.maxY, ch.maxZ)) continue;
+      chunksDrawn++;
+      if (ch.mainCount > 0 && ch.mainBuf) {
+        this._bindMeshAttribs(ch.mainBuf);
+        gl.drawArrays(gl.TRIANGLES, 0, ch.mainCount);
+        staticVertsDrawn += ch.mainCount;
+      }
+      if (dist <= maxDetailDist && ch.detailCount > 0 && ch.detailBuf) {
+        this._bindMeshAttribs(ch.detailBuf);
+        gl.drawArrays(gl.TRIANGLES, 0, ch.detailCount);
+        staticVertsDrawn += ch.detailCount;
+      }
+    }
+    this.lastRenderStats.chunksDrawn = chunksDrawn;
+    this.lastRenderStats.totalChunks = this.staticChunks.length;
+    this.lastRenderStats.staticVertsDrawn = staticVertsDrawn;
 
     // Dynamic opaque entities
     if (this.dynVertCount > 0) {
@@ -4264,9 +4829,9 @@ const BOT_NAMES = [
   'WOLF', 'LYNX', 'FROST', 'HAWKEYE',
 ];
 const MODE_ORDER = ['tdm', 'bomb', 'ffa', 'drone'];
-const MATCH_DURATION = 180;
+const MATCH_DURATION = 240;
 const SCORE_LIMIT = 2500;
-const BOMB_ROUND_TIME = 110;
+const BOMB_ROUND_TIME = 135;
 const BOMB_FREEZE_TIME = 2.5;
 const BOMB_FUSE_TIME = 40;
 const BOMB_PLANT_TIME = 3.0;
@@ -4373,6 +4938,9 @@ class VoxelStrikeGame {
     this.lockProgress = 0;
     this.lockBeepTimer = 0;
     this.lastViewProj = new Float32Array(16);
+    this._queryStamp = 1;
+    this._queryBuf = [];
+    this.minimapCanvas = null;
 
     this.loadMap(this.mapId);
     this._bindEvents();
@@ -4425,8 +4993,100 @@ class VoxelStrikeGame {
   // ===== MAP & MATCH SETUP =====
   loadMap(mapId) {
     this.mapId = mapId;
-    this.map = buildMap(mapId, { bombLarge: this.isBombMode() });
+    this.map = buildMap(mapId);
     this.renderer.buildStaticWorld(this.map.boxes);
+    this._buildMinimapCache();
+  }
+
+  _buildMinimapCache() {
+    const map = this.map;
+    if (!map) return;
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    if (!ctx) { this.minimapCanvas = null; return; }
+
+    const half = map.playHalf || map.halfSize;
+    const span = half * 2;
+    const toX = (x) => ((x + half) / span) * S;
+    const toZ = (z) => ((z + half) / span) * S;
+    const toW = (v) => (v / span) * S;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, S, S);
+
+    if (map.districts) {
+      for (const d of map.districts) {
+        ctx.fillStyle = 'rgba(148,163,184,0.06)';
+        ctx.fillRect(toX(d.minX), toZ(d.minZ), toW(d.maxX - d.minX), toW(d.maxZ - d.minZ));
+        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(toX(d.minX), toZ(d.minZ), toW(d.maxX - d.minX), toW(d.maxZ - d.minZ));
+      }
+    }
+
+    // Roads & connector avenues
+    ctx.fillStyle = 'rgba(51,65,85,0.68)';
+    for (const b of map.boxes) {
+      if (!b.collidable && b.maxY <= 0.14 && (b.w >= 8 || b.d >= 8) && b.w < span && b.d < span) {
+        ctx.fillRect(toX(b.minX), toZ(b.minZ), Math.max(1.5, toW(b.w)), Math.max(1.5, toW(b.d)));
+      }
+    }
+
+    // Architecture, elevated overpasses, landmarks & cover (baked once offscreen)
+    const maxWallDim = span * 0.92;
+    for (const b of map.boxes) {
+      if (!b.collidable || b.maxY <= 0.25 || b.w >= maxWallDim || b.d >= maxWallDim) continue;
+      if (b.minY >= 4.0) ctx.fillStyle = 'rgba(167,139,250,0.46)';
+      else if (b.maxY >= 12) ctx.fillStyle = 'rgba(251,191,36,0.58)';
+      else if (b.maxY >= 3.2) ctx.fillStyle = 'rgba(148,163,184,0.55)';
+      else ctx.fillStyle = 'rgba(100,116,139,0.44)';
+      ctx.fillRect(toX(b.minX), toZ(b.minZ), Math.max(1.2, toW(b.w)), Math.max(1.2, toW(b.d)));
+    }
+    this.minimapCanvas = c;
+  }
+
+  _getDistrictAt(x, z) {
+    const list = this.map && this.map.districts;
+    if (!list) return null;
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ) return d;
+    }
+    return list[0] || null;
+  }
+
+  _queryGridBoxes(minX, maxX, minZ, maxZ) {
+    const grid = this.map && this.map.grid;
+    if (!grid) return this.map ? this.map.boxes : [];
+    const out = this._queryBuf;
+    out.length = 0;
+    const stamp = ++this._queryStamp;
+    const inv = 1 / grid.cellSize;
+    const mb = grid.minBound;
+    const cols = grid.cols;
+    const rows = grid.rows;
+    const c0 = Math.max(0, Math.min(cols - 1, Math.floor((minX - mb) * inv)));
+    const c1 = Math.max(0, Math.min(cols - 1, Math.floor((maxX - mb) * inv)));
+    const r0 = Math.max(0, Math.min(rows - 1, Math.floor((minZ - mb) * inv)));
+    const r1 = Math.max(0, Math.min(rows - 1, Math.floor((maxZ - mb) * inv)));
+    const cells = grid.cells;
+    for (let r = r0; r <= r1; r++) {
+      const rowOff = r * cols;
+      for (let c = c0; c <= c1; c++) {
+        const list = cells[rowOff + c];
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (b._stamp !== stamp) {
+            b._stamp = stamp;
+            out.push(b);
+          }
+        }
+      }
+    }
+    return out;
   }
 
   startMatch() {
@@ -4574,41 +5234,59 @@ class VoxelStrikeGame {
   }
 
   _pickSpawnPoint(team, slotIdx = null) {
+    const isExposedTo = (sp, ent) => {
+      const dist = v3Dist(sp, ent);
+      if (dist > 110) return false;
+      const from = vec3(sp.x, (sp.y || 0) + 1.55, sp.z);
+      const to = vec3(ent.x - from.x, (ent.y || 0) + 1.55 - from.y, ent.z - from.z);
+      const d = Math.max(v3Len(to), 0.01);
+      return this._raycastWorld(from, v3Scale(to, 1 / d), d) >= d - 1.0;
+    };
+
     if (this.isTeamMode() && this.map.teamSpawns && this.map.teamSpawns[team]) {
       const list = this.map.teamSpawns[team];
       if (slotIdx !== null) return list[slotIdx % list.length];
-      // Mid-match respawn: pick team spawn farthest from hostile entities
-      let best = list[0], bestScore = -1;
+      let best = list[0], bestScore = -1e9;
       for (const sp of list) {
         let minEnemy = 999;
+        let exposed = false;
         for (const b of this.bots) {
           if (!b.alive || b.team === team) continue;
-          minEnemy = Math.min(minEnemy, v3Dist(sp, b));
+          const d = v3Dist(sp, b);
+          if (d < minEnemy) minEnemy = d;
+          if (!exposed && isExposedTo(sp, b)) exposed = true;
         }
         if (this.player && this.player.alive && this.player.team !== team) {
-          minEnemy = Math.min(minEnemy, v3Dist(sp, this.player));
+          const d = v3Dist(sp, this.player);
+          if (d < minEnemy) minEnemy = d;
+          if (!exposed && isExposedTo(sp, this.player)) exposed = true;
         }
-        const score = minEnemy + Math.random() * 6;
+        const score = minEnemy + (exposed ? -90 : 75) + Math.random() * 8;
         if (score > bestScore) { bestScore = score; best = sp; }
       }
       return best;
     }
 
-    // FFA: pool infantrySpawns + teamSpawns so 16 players have plenty of well-spaced points
-    const pool = [
-      ...this.map.infantrySpawns,
-      ...(this.map.teamSpawns ? [this.map.teamSpawns.blue[1], this.map.teamSpawns.blue[5], this.map.teamSpawns.red[1], this.map.teamSpawns.red[5]] : []),
-    ];
+    // FFA: pool all distributed infantrySpawns across the 6+ districts
+    const pool = this.map.infantrySpawns;
     if (slotIdx !== null) return pool[slotIdx % pool.length];
-    let best = pool[0], bestDist = -1;
+    let best = pool[0], bestScore = -1e9;
     for (const sp of pool) {
       let nearest = 999;
+      let exposed = false;
       for (const b of this.bots) {
-        if (b.alive) nearest = Math.min(nearest, v3Dist(sp, b));
+        if (!b.alive) continue;
+        const d = v3Dist(sp, b);
+        if (d < nearest) nearest = d;
+        if (!exposed && isExposedTo(sp, b)) exposed = true;
       }
-      if (this.player && this.player.alive) nearest = Math.min(nearest, v3Dist(sp, this.player));
-      const d = nearest + Math.random() * 5;
-      if (d > bestDist) { bestDist = d; best = sp; }
+      if (this.player && this.player.alive) {
+        const d = v3Dist(sp, this.player);
+        if (d < nearest) nearest = d;
+        if (!exposed && isExposedTo(sp, this.player)) exposed = true;
+      }
+      const score = nearest + (exposed ? -90 : 75) + Math.random() * 8;
+      if (score > bestScore) { bestScore = score; best = sp; }
     }
     return best;
   }
@@ -5523,14 +6201,14 @@ class VoxelStrikeGame {
         this.camRoll = 0;
         this.currentFov = 58;
       } else {
-        const angle = this.time * 0.22;
-        const dist = Math.round(this.map.halfSize * 0.8);
-        const baseY = this.map.isLargeBomb ? 26 : 18;
-        this.camPos = vec3(Math.sin(angle) * dist, baseY + Math.sin(this.time * 0.5) * 3, Math.cos(angle) * dist);
+        const angle = this.time * 0.16;
+        const dist = 108;
+        const baseY = 44;
+        this.camPos = vec3(Math.sin(angle) * dist, baseY + Math.sin(this.time * 0.45) * 4, Math.cos(angle) * dist);
         this.camYaw = angle + Math.PI;
         this.camPitch = -0.34;
         this.camRoll = 0;
-        this.currentFov = 70;
+        this.currentFov = 72;
       }
     }
 
@@ -5677,11 +6355,11 @@ class VoxelStrikeGame {
     const wantsCrouch = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC']);
     const horizSpeed = Math.hypot(p.vx, p.vz);
 
-    if (wantsCrouch && p.onGround && !p.sliding && p.slideCooldown <= 0 && horizSpeed > 6.5) {
-      p.sliding = true; p.slideTimer = 0.55; p.slideCooldown = 0.72;
+    if (wantsCrouch && p.onGround && !p.sliding && p.slideCooldown <= 0 && horizSpeed > 6.0) {
+      p.sliding = true; p.slideTimer = 0.52; p.slideCooldown = 0.78;
       const dirX = mLen > 0.01 ? moveX : p.vx / horizSpeed;
       const dirZ = mLen > 0.01 ? moveZ : p.vz / horizSpeed;
-      const boost = Math.min(horizSpeed + 7.2, 23.5);
+      const boost = Math.min(horizSpeed + 5.4, 17.5);
       p.vx = dirX * boost; p.vz = dirZ * boost;
       this.audio.playSlide();
     }
@@ -5692,28 +6370,29 @@ class VoxelStrikeGame {
     }
     p.crouching = wantsCrouch;
 
-    const baseMaxSpeed = 12.6 * w.speedMult * lerp(1, 0.65, p.adsAmount);
+    // Human-scale tactical speed: AR 9.8 m/s, Sniper 10.2 m/s, SMG 11.2 m/s (~36-50s across 400m map)
+    const baseMaxSpeed = 9.8 * w.speedMult * lerp(1, 0.65, p.adsAmount);
     if (p.sliding) {
-      const drag = Math.exp(-1.7 * dt); p.vx *= drag; p.vz *= drag;
+      const drag = Math.exp(-2.1 * dt); p.vx *= drag; p.vz *= drag;
     } else if (p.onGround) {
       const targetSpeed = p.crouching ? baseMaxSpeed * 0.62 : baseMaxSpeed;
       const tx = moveX * targetSpeed, tz = moveZ * targetSpeed;
       if (horizSpeed > targetSpeed && mLen > 0.01) {
-        p.vx = damp(p.vx, tx, 4.2, dt); p.vz = damp(p.vz, tz, 4.2, dt);
+        p.vx = damp(p.vx, tx, 4.8, dt); p.vz = damp(p.vz, tz, 4.8, dt);
       } else {
         const f = clamp(58 * dt * 0.22, 0, 1);
         p.vx = lerp(p.vx, tx, f); p.vz = lerp(p.vz, tz, f);
       }
     } else {
-      p.vx += moveX * 18 * dt; p.vz += moveZ * 18 * dt;
+      p.vx += moveX * 16 * dt; p.vz += moveZ * 16 * dt;
       const airSpd = Math.hypot(p.vx, p.vz);
-      const cap = Math.max(baseMaxSpeed * 1.75, 22);
+      const cap = Math.max(baseMaxSpeed * 1.45, 16.5);
       if (airSpd > cap) { p.vx = (p.vx / airSpd) * cap; p.vz = (p.vz / airSpd) * cap; }
     }
 
     if (this.keys['Space'] && p.onGround) {
       p.vy = 10.6; p.onGround = false;
-      if (p.sliding) { p.vx *= 1.12; p.vz *= 1.12; p.sliding = false; }
+      if (p.sliding) { p.vx *= 1.06; p.vz *= 1.06; p.sliding = false; }
     }
     p.vy -= 27.5 * dt;
 
@@ -5738,12 +6417,19 @@ class VoxelStrikeGame {
   }
 
   _moveInfantryEntity(ent, radius, height, dt) {
-    const boxes = this.map.boxes;
     const stepHeight = 0.62;
-
     const nextX = ent.x + ent.vx * dt;
+    const nextZ = ent.z + ent.vz * dt;
+    const boxes = this._queryGridBoxes(
+      Math.min(ent.x, nextX) - radius - 0.1,
+      Math.max(ent.x, nextX) + radius + 0.1,
+      Math.min(ent.z, nextZ) - radius - 0.1,
+      Math.max(ent.z, nextZ) + radius + 0.1
+    );
+
     let blockedX = false;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (nextX + radius > b.minX && nextX - radius < b.maxX && ent.z + radius > b.minZ && ent.z - radius < b.maxZ && ent.y + height > b.minY + 0.02 && ent.y < b.maxY - 0.02) {
         if (b.maxY - ent.y <= stepHeight && ent.vy <= 1.5) ent.y = b.maxY;
@@ -5752,9 +6438,9 @@ class VoxelStrikeGame {
     }
     if (!blockedX) ent.x = nextX; else ent.vx = 0;
 
-    const nextZ = ent.z + ent.vz * dt;
     let blockedZ = false;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (ent.x + radius > b.minX && ent.x - radius < b.maxX && nextZ + radius > b.minZ && nextZ - radius < b.maxZ && ent.y + height > b.minY + 0.02 && ent.y < b.maxY - 0.02) {
         if (b.maxY - ent.y <= stepHeight && ent.vy <= 1.5) ent.y = b.maxY;
@@ -5766,7 +6452,8 @@ class VoxelStrikeGame {
     const nextY = ent.y + ent.vy * dt;
     ent.onGround = false;
     let resolvedY = nextY;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (ent.x + radius > b.minX && ent.x - radius < b.maxX && ent.z + radius > b.minZ && ent.z - radius < b.maxZ) {
         if (ent.vy <= 0 && ent.y >= b.maxY - 0.35 && nextY <= b.maxY && b.maxY >= resolvedY) {
@@ -5778,8 +6465,10 @@ class VoxelStrikeGame {
     }
     ent.y = resolvedY;
     if (ent.y < 0) { ent.y = 0; ent.vy = 0; ent.onGround = true; }
-    const lim = this.map.halfSize - 1.8;
+    // Align fallback clamp right to the physical perimeter retaining walls (±200m)
+    const lim = (this.map.playHalf || this.map.halfSize) - 0.55;
     ent.x = clamp(ent.x, -lim, lim); ent.z = clamp(ent.z, -lim, lim);
+    return { blockedX, blockedZ };
   }
 
   _startReload() {
@@ -6140,21 +6829,22 @@ class VoxelStrikeGame {
   }
 
   _moveDroneEntity(ent, radius, dt) {
-    const boxes = this.map.boxes;
     const nx = ent.x + ent.vx * dt;
-    if (this._collidesPointBoxes(nx, ent.y, ent.z, radius, boxes)) ent.vx *= -0.35; else ent.x = nx;
+    if (this._collidesPointBoxes(nx, ent.y, ent.z, radius)) ent.vx *= -0.35; else ent.x = nx;
     const ny = ent.y + ent.vy * dt;
-    if (ny < 1.1 || ny > this.map.ceiling || this._collidesPointBoxes(ent.x, ny, ent.z, radius, boxes)) {
+    if (ny < 1.1 || ny > this.map.ceiling || this._collidesPointBoxes(ent.x, ny, ent.z, radius)) {
       ent.vy *= -0.35; ent.y = clamp(ent.y, 1.1, this.map.ceiling);
     } else ent.y = ny;
     const nz = ent.z + ent.vz * dt;
-    if (this._collidesPointBoxes(ent.x, ent.y, nz, radius, boxes)) ent.vz *= -0.35; else ent.z = nz;
-    const lim = this.map.halfSize - 2.0;
+    if (this._collidesPointBoxes(ent.x, ent.y, nz, radius)) ent.vz *= -0.35; else ent.z = nz;
+    const lim = (this.map.playHalf || this.map.halfSize) - 1.5;
     ent.x = clamp(ent.x, -lim, lim); ent.z = clamp(ent.z, -lim, lim);
   }
 
-  _collidesPointBoxes(x, y, z, r, boxes) {
-    for (const b of boxes) {
+  _collidesPointBoxes(x, y, z, r) {
+    const boxes = this._queryGridBoxes(x - r, x + r, z - r, z + r);
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (x + r > b.minX && x - r < b.maxX && y + r > b.minY && y - r < b.maxY && z + r > b.minZ && z - r < b.maxZ) return true;
     }
@@ -6424,7 +7114,7 @@ class VoxelStrikeGame {
   // ===== AI INFANTRY (TDM / BOMB / FFA) & DRONES =====
   _findBotEnemyTarget(bot, eye) {
     const candidates = [];
-    const maxVision = this.isBombMode() ? 98 : 66;
+    const maxVision = this.isBombMode() ? 115 : 96;
     const pTarget = this.killstreakDroneTimer > 0 && this.drone && this.drone.alive ? this.drone : this.player;
     if (pTarget && pTarget.alive && this._areHostile(bot, pTarget)) {
       const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.3;
@@ -6451,33 +7141,104 @@ class VoxelStrikeGame {
     return null;
   }
 
+  _findNearestNavNode(x, z) {
+    const nodes = this.map && this.map.navNodes;
+    if (!nodes || !nodes.length) return null;
+    let best = nodes[0], bestD = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
+      if (d < bestD) { bestD = d; best = n; }
+    }
+    return best;
+  }
+
+  _pickNavStepToward(bot, goalPt) {
+    const nodes = this.map && this.map.navNodes;
+    if (!nodes || !nodes.length) return goalPt;
+    if (goalPt && Math.hypot(goalPt.x - bot.x, goalPt.z - bot.z) < 28) {
+      return goalPt;
+    }
+    let cur = (bot.navNodeId !== undefined && nodes[bot.navNodeId])
+      ? nodes[bot.navNodeId]
+      : this._findNearestNavNode(bot.x, bot.z);
+    if (!cur) return goalPt;
+
+    // If far from current node, walk to nearest node first
+    if (Math.hypot(cur.x - bot.x, cur.z - bot.z) > 12) {
+      cur = this._findNearestNavNode(bot.x, bot.z);
+      bot.navNodeId = cur.id;
+      return vec3(cur.x + (Math.random() - 0.5) * 4, 0, cur.z + (Math.random() - 0.5) * 4);
+    }
+
+    // Choose neighbor node progressing toward goalPt (or patrol organically without backtracking)
+    const nbrs = cur.neighbors && cur.neighbors.length ? cur.neighbors : [cur.id];
+    let chosen = nodes[nbrs[0]];
+    if (goalPt) {
+      let bestScore = Infinity;
+      for (let i = 0; i < nbrs.length; i++) {
+        const nb = nodes[nbrs[i]];
+        const dGoal = Math.hypot(nb.x - goalPt.x, nb.z - goalPt.z);
+        const backPenalty = nb.id === bot.prevNavNodeId ? 42 : 0;
+        const score = dGoal + backPenalty + Math.random() * 24;
+        if (score < bestScore) { bestScore = score; chosen = nb; }
+      }
+    } else {
+      const fresh = nbrs.filter((id) => id !== bot.prevNavNodeId);
+      const pickList = fresh.length ? fresh : nbrs;
+      chosen = nodes[pickList[Math.floor(Math.random() * pickList.length)]];
+    }
+    bot.prevNavNodeId = cur.id;
+    bot.navNodeId = chosen.id;
+    return vec3(chosen.x + (Math.random() - 0.5) * 5, 0, chosen.z + (Math.random() - 0.5) * 5);
+  }
+
   _pickBombObjectiveWaypoint(bot) {
     const bm = this.bombMatch;
     const sites = this.map.bombSites || [];
-    const span = (this.map.halfSize - 10) * 2;
-    if (!bm || sites.length === 0) return vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+    if (!bm || sites.length === 0) return this._pickNavStepToward(bot, null);
 
     const getSite = (id) => sites.find((s) => s.id === id) || sites[0];
-
+    let goal;
     if (bot.team === 'red') {
       if (bm.bombState === 'planted' && bm.bombPos) {
         const ang = Math.random() * Math.PI * 2;
         const rad = 5 + Math.random() * 9;
-        return vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
+        goal = vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
+      } else if (bm.bombState === 'dropped' && bm.bombPos) {
+        goal = vec3(bm.bombPos.x, 0, bm.bombPos.z);
+      } else {
+        const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
+        const jitter = bm.carrierId === bot.id ? 2.0 : 8.0;
+        goal = vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
       }
-      if (bm.bombState === 'dropped' && bm.bombPos) {
-        return vec3(bm.bombPos.x, 0, bm.bombPos.z);
-      }
-      const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
-      const jitter = bm.carrierId === bot.id ? 2.0 : 8.0;
-      return vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
     } else {
       if (bm.bombState === 'planted' && bm.bombPos) {
-        return vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
+        goal = vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
+      } else {
+        const site = getSite(bot.siteGoal || 'A');
+        goal = vec3(site.x + (Math.random() - 0.5) * 14, 0, site.z + (Math.random() - 0.5) * 14);
       }
-      const site = getSite(bot.siteGoal || 'A');
-      return vec3(site.x + (Math.random() - 0.5) * 14, 0, site.z + (Math.random() - 0.5) * 14);
     }
+    return this._pickNavStepToward(bot, goal);
+  }
+
+  _pickCombatPatrolGoal(bot) {
+    // Steer bots organically toward active districts / enemy clusters so the 400m city always has lively engagements
+    if (Math.random() < 0.62) {
+      let bestEnemy = null, bestD = Infinity;
+      if (this.player && this.player.alive && this._areHostile(bot, this.player)) {
+        bestEnemy = this.player;
+        bestD = Math.hypot(this.player.x - bot.x, this.player.z - bot.z);
+      }
+      for (const other of this.bots) {
+        if (other === bot || !other.alive || !this._areHostile(bot, other)) continue;
+        const d = Math.hypot(other.x - bot.x, other.z - bot.z);
+        if (d < bestD) { bestD = d; bestEnemy = other; }
+      }
+      if (bestEnemy) return this._pickNavStepToward(bot, bestEnemy);
+    }
+    return this._pickNavStepToward(bot, null);
   }
 
   _updateBots(dt) {
@@ -6498,6 +7259,9 @@ class VoxelStrikeGame {
             bot.hp = INFANTRY_WEAPONS[bot.weaponId].maxHp;
             bot.alive = true;
             bot.cachedTarget = null;
+            bot.navNodeId = undefined;
+            bot.prevNavNodeId = undefined;
+            bot.stuckTimer = 0;
           }
         }
         continue;
@@ -6561,13 +7325,12 @@ class VoxelStrikeGame {
       }
 
       if (bot.aiTimer <= 0) {
-        bot.aiTimer = 1.0 + Math.random() * 1.4;
+        bot.aiTimer = 1.4 + Math.random() * 1.4;
         bot.strafeDir = Math.random() > 0.5 ? 1 : -1;
-        if (!tgt) {
-          const span = (this.map.halfSize - 10) * 2;
+        if (!tgt && (!bot.waypoint || Math.hypot(bot.waypoint.x - bot.x, bot.waypoint.z - bot.z) < 7)) {
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+            : this._pickCombatPatrolGoal(bot);
         }
       }
 
@@ -6580,7 +7343,7 @@ class VoxelStrikeGame {
         bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(te.x - bot.x, -(te.z - bot.z)), dt * 6.8);
         const right = rightFromYaw(bot.yaw), fwd = { x: Math.sin(bot.yaw), z: -Math.cos(bot.yaw) };
         moveX = right.x * bot.strafeDir * 0.8; moveZ = right.z * bot.strafeDir * 0.8;
-        if (distToTarget > 22) { moveX += fwd.x * 0.6; moveZ += fwd.z * 0.6; }
+        if (distToTarget > 24) { moveX += fwd.x * 0.65; moveZ += fwd.z * 0.65; }
         else if (distToTarget < 9) { moveX -= fwd.x * 0.5; moveZ -= fwd.z * 0.5; }
 
         if (bot.fireCooldown <= 0) {
@@ -6593,11 +7356,11 @@ class VoxelStrikeGame {
             y: ty - eye.y + (Math.random() - 0.5) * 1.3,
             z: te.z - eye.z + (Math.random() - 0.5) * 2.3,
           });
-          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, this.isBombMode() ? 105 : 70)));
+          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, 120)));
           const tracerCol = bot.team === 'blue' ? [0.24, 0.80, 1.0] : (bot.team === 'red' ? [1.0, 0.35, 0.22] : [1.0, 0.68, 0.22]);
           this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol, thickness: 0.032, life: 0.12, maxLife: 0.12 });
 
-          const hitChance = clamp(0.45 - distToTarget * 0.0046 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.12, 0.44);
+          const hitChance = clamp(0.44 - distToTarget * 0.0038 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.10, 0.44);
           if (Math.random() < hitChance) {
             const dmg = w.id === 'sniper' ? 26 : (w.id === 'shotgun' ? 18 : 11);
             if (tgt.kind === 'player') {
@@ -6608,26 +7371,47 @@ class VoxelStrikeGame {
           }
         }
       } else {
+        if (!bot.waypoint) {
+          bot.waypoint = this.isBombMode() ? this._pickBombObjectiveWaypoint(bot) : this._pickCombatPatrolGoal(bot);
+        }
         const dx = bot.waypoint.x - bot.x, dz = bot.waypoint.z - bot.z, dLen = Math.hypot(dx, dz);
-        if (dLen < 3.0) {
-          const span = (this.map.halfSize - 10) * 2;
+        if (dLen < 5.5) {
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+            : this._pickCombatPatrolGoal(bot);
         } else {
           moveX = dx / dLen; moveZ = dz / dLen;
-          bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5);
+          bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5.5);
         }
       }
 
-      const botSpd = this.isBombMode() ? 8.8 : 7.6;
+      const botSpd = this.isBombMode() ? 8.8 : 8.4;
       bot.vx = damp(bot.vx, moveX * botSpd, 8, dt); bot.vz = damp(bot.vz, moveZ * botSpd, 8, dt);
       if (!performingBombAction && bot.jumpTimer <= 0 && bot.onGround) {
-        bot.jumpTimer = 2.0 + Math.random() * 2.5;
-        if (Math.random() < 0.4) bot.vy = 9.5;
+        bot.jumpTimer = 2.4 + Math.random() * 2.5;
+        if (Math.random() < 0.32) bot.vy = 9.5;
       }
       bot.vy -= 27.5 * dt;
-      this._moveInfantryEntity(bot, 0.42, 1.85, dt);
+      const moveRes = this._moveInfantryEntity(bot, 0.42, 1.85, dt);
+
+      // Anti-stuck obstacle avoidance: steer laterally around walls or pick next reachable navNode
+      if (!performingBombAction && (moveRes.blockedX || moveRes.blockedZ)) {
+        bot.stuckTimer = (bot.stuckTimer || 0) + dt;
+        if (bot.stuckTimer > 0.35) {
+          bot.stuckTimer = 0;
+          bot.strafeDir = -(bot.strafeDir || 1);
+          const nearest = this._findNearestNavNode(bot.x, bot.z);
+          if (nearest) {
+            bot.navNodeId = nearest.id;
+            const nbrs = nearest.neighbors;
+            const pick = nbrs && nbrs.length ? this.map.navNodes[nbrs[Math.floor(Math.random() * nbrs.length)]] : nearest;
+            bot.waypoint = vec3(pick.x + (Math.random() - 0.5) * 4, 0, pick.z + (Math.random() - 0.5) * 4);
+          }
+        }
+      } else {
+        bot.stuckTimer = Math.max(0, (bot.stuckTimer || 0) - dt * 2);
+      }
+
       const spd = Math.hypot(bot.vx, bot.vz);
       if (bot.onGround && spd > 0.5) bot.walkCycle += dt * spd * 1.1;
     }
@@ -7042,11 +7826,61 @@ class VoxelStrikeGame {
   }
 
   _raycastWorld(origin, dir, maxDist) {
+    const grid = this.map && this.map.grid;
+    if (!grid) {
+      let best = maxDist;
+      for (const b of this.map.boxes) {
+        if (!b.collidable) continue;
+        const t = rayIntersectAABB(origin, dir, b, best);
+        if (t !== null && t < best) best = t;
+      }
+      return best;
+    }
+
+    const cs = grid.cellSize;
+    const mb = grid.minBound;
+    const cols = grid.cols;
+    const rows = grid.rows;
+    const cells = grid.cells;
+    let cx = Math.floor((origin.x - mb) / cs);
+    let cz = Math.floor((origin.z - mb) / cs);
+    if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+    if (cz < 0) cz = 0; else if (cz >= rows) cz = rows - 1;
+
+    const dx = dir.x, dz = dir.z;
+    const stepX = dx >= 0 ? 1 : -1;
+    const stepZ = dz >= 0 ? 1 : -1;
+    const tDeltaX = Math.abs(dx) > 1e-7 ? Math.abs(cs / dx) : 1e30;
+    const tDeltaZ = Math.abs(dz) > 1e-7 ? Math.abs(cs / dz) : 1e30;
+    let tMaxX = Math.abs(dx) > 1e-7 ? ((mb + (cx + (stepX > 0 ? 1 : 0)) * cs) - origin.x) / dx : 1e30;
+    let tMaxZ = Math.abs(dz) > 1e-7 ? ((mb + (cz + (stepZ > 0 ? 1 : 0)) * cs) - origin.z) / dz : 1e30;
+    if (tMaxX < 0) tMaxX = 0;
+    if (tMaxZ < 0) tMaxZ = 0;
+
     let best = maxDist;
-    for (const b of this.map.boxes) {
-      if (!b.collidable) continue;
-      const t = rayIntersectAABB(origin, dir, b, best);
-      if (t !== null && t < best) best = t;
+    const stamp = ++this._queryStamp;
+    const maxSteps = cols + rows + 4;
+
+    for (let step = 0; step < maxSteps; step++) {
+      const list = cells[cz * cols + cx];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (b._stamp === stamp) continue;
+        b._stamp = stamp;
+        const t = rayIntersectAABB(origin, dir, b, best);
+        if (t !== null && t < best) best = t;
+      }
+      if (tMaxX < tMaxZ) {
+        if (tMaxX > best) break;
+        cx += stepX;
+        tMaxX += tDeltaX;
+        if (cx < 0 || cx >= cols) break;
+      } else {
+        if (tMaxZ > best) break;
+        cz += stepZ;
+        tMaxZ += tDeltaZ;
+        if (cz < 0 || cz >= rows) break;
+      }
     }
     return best;
   }
@@ -7065,7 +7899,7 @@ class VoxelStrikeGame {
     const fwd = forwardFromYawPitch(this.camYaw, this.camPitch);
     const right = rightFromYaw(this.camYaw);
     const up = { x: -right.x * Math.sin(this.camRoll), y: Math.cos(this.camRoll), z: -right.z * Math.sin(this.camRoll) };
-    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 480), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
+    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 620), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
     this.lastViewProj.set(viewProj);
 
     // Live 3D Drone Garage Showcase when in Garage tab!
@@ -7797,64 +8631,144 @@ class VoxelStrikeGame {
   }
 
   _drawMinimap(ctx, dpr) {
-    const size = (this.isBombMode() ? 148 : 136) * dpr, ox = 16 * dpr, oy = 16 * dpr, scale = size / (this.map.halfSize * 2);
-    const toMX = (x) => ox + (x + this.map.halfSize) * scale, toMZ = (z) => oy + (z + this.map.halfSize) * scale;
-    const maxWallDim = this.map.halfSize * 1.8;
+    const size = 158 * dpr;
+    const ox = 16 * dpr;
+    const oy = 16 * dpr;
+    const halfMap = this.map.playHalf || this.map.halfSize;
+    const spanMap = halfMap * 2;
+    const active = this.isPilotingDrone() ? this.drone : (this.player && this.player.alive ? this.player : this._getSpectateTarget());
+    const cxWorld = active ? active.x : 0;
+    const czWorld = active ? active.z : 0;
+
+    // Player-centered 220m x 220m tactical radar view (high detail on a 400m x 400m city!)
+    const radarRange = 110; // half-width in meters (220m total span)
+    const scale = size / (radarRange * 2);
+    const toMX = (x) => ox + size * 0.5 + (x - cxWorld) * scale;
+    const toMZ = (z) => oy + size * 0.5 + (z - czWorld) * scale;
+    const clampR = (mx, mz) => ({
+      x: clamp(mx, ox + 8 * dpr, ox + size - 8 * dpr),
+      z: clamp(mz, oy + 8 * dpr, oy + size - 8 * dpr),
+    });
 
     ctx.save();
-    ctx.fillStyle = 'rgba(15,23,42,0.74)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr;
-    ctx.fillRect(ox, oy, size, size); ctx.strokeRect(ox, oy, size, size);
-    ctx.fillStyle = 'rgba(148,163,184,0.38)';
-    for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < maxWallDim && b.d < maxWallDim) ctx.fillRect(toMX(b.minX), toMZ(b.minZ), Math.max(2, b.w * scale), Math.max(2, b.d * scale));
+    ctx.fillStyle = 'rgba(10,16,28,0.86)';
+    ctx.fillRect(ox, oy, size, size);
+
+    // Clip to radar viewport and blit pre-baked static map blueprint (zero per-frame box loop!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox, oy, size, size);
+    ctx.clip();
+
+    if (this.minimapCanvas) {
+      const cacheSize = this.minimapCanvas.width;
+      const dx = ox + size * 0.5 - (cxWorld + halfMap) * scale;
+      const dz = oy + size * 0.5 - (czWorld + halfMap) * scale;
+      ctx.drawImage(this.minimapCanvas, 0, 0, cacheSize, cacheSize, dx, dz, spanMap * scale, spanMap * scale);
+    }
+
+    // Subtle radar range ring
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath();
+    ctx.arc(ox + size * 0.5, oy + size * 0.5, size * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
 
     if (this.mode === 'drone') {
       for (const ring of this.map.boostRings) {
         if (ring.cooldown > 0) continue;
+        const rx = toMX(ring.x), rz = toMZ(ring.z);
+        if (rx < ox - 6 || rx > ox + size + 6 || rz < oy - 6 || rz > oy + size + 6) continue;
         ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5 * dpr;
-        ctx.beginPath(); ctx.arc(toMX(ring.x), toMZ(ring.z), 3.5 * dpr, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rx, rz, 3.5 * dpr, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
-    // Bomb Sites A & B + C4 on minimap
+    // Bomb Sites A & B + C4 (clamped to radar edge if off-radar so players always know direction!)
     if (this.isBombMode() && this.map.bombSites) {
       ctx.font = `900 ${10 * dpr}px monospace`;
       ctx.textAlign = 'center';
       for (const site of this.map.bombSites) {
-        const sx = toMX(site.x), sz = toMZ(site.z);
-        ctx.fillStyle = 'rgba(245,158,11,0.28)';
+        const pt = clampR(toMX(site.x), toMZ(site.z));
+        ctx.fillStyle = 'rgba(245,158,11,0.34)';
         ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 1.2 * dpr;
-        ctx.fillRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
-        ctx.strokeRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.lineWidth = 1.3 * dpr;
+        ctx.fillRect(pt.x - 7 * dpr, pt.z - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.strokeRect(pt.x - 7 * dpr, pt.z - 7 * dpr, 14 * dpr, 14 * dpr);
         ctx.fillStyle = '#fde68a';
-        ctx.fillText(site.id, sx, sz + 3.5 * dpr);
+        ctx.fillText(site.id, pt.x, pt.z + 3.5 * dpr);
       }
       const bm = this.bombMatch;
       if (bm && bm.bombPos && (bm.bombState === 'dropped' || bm.bombState === 'planted')) {
-        const bx = toMX(bm.bombPos.x), bz = toMZ(bm.bombPos.z);
+        const pt = clampR(toMX(bm.bombPos.x), toMZ(bm.bombPos.z));
         ctx.fillStyle = bm.bombState === 'planted' ? (Math.sin(this.time * 12) > 0 ? '#ef4444' : '#fbbf24') : '#fbbf24';
-        ctx.beginPath(); ctx.arc(bx, bz, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.z, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
       }
     }
 
+    // Bots & Drones (allies clamped softly to edge; enemies shown within radar range)
     for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) {
       if (!e.alive) continue;
       const ally = this.isTeamMode() && this.player && e.team === this.player.team;
+      let mx = toMX(e.x), mz = toMZ(e.z);
+      if (mx < ox || mx > ox + size || mz < oy || mz > oy + size) {
+        if (!ally) continue;
+        const c = clampR(mx, mz);
+        mx = c.x; mz = c.z;
+      }
       ctx.fillStyle = ally ? '#38bdf8' : '#ef4444';
-      ctx.beginPath(); ctx.arc(toMX(e.x), toMZ(e.z), (ally ? 3.4 : 3.1) * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, mz, (ally ? 3.5 : 3.2) * dpr, 0, Math.PI * 2); ctx.fill();
     }
     for (const peer of this.net.peers.values()) {
       if (!peer.smooth || !peer.smooth.alive) continue;
       const ally = this.isTeamMode() && this.player && peer.smooth.team === this.player.team;
+      const mx = toMX(peer.smooth.x), mz = toMZ(peer.smooth.z);
+      if (mx < ox || mx > ox + size || mz < oy || mz > oy + size) continue;
       ctx.fillStyle = ally ? '#38bdf8' : '#34d399';
-      ctx.beginPath(); ctx.arc(toMX(peer.smooth.x), toMZ(peer.smooth.z), 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, mz, 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
     }
-    const active = this.isPilotingDrone() ? this.drone : (this.player && this.player.alive ? this.player : this._getSpectateTarget());
+
+    // Active player centered arrow & FOV cone
     if (active && active.alive) {
-      const px = toMX(active.x), pz = toMZ(active.z);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(px, pz);
-      ctx.arc(px, pz, 22 * dpr, active.yaw - Math.PI * 0.5 - 0.52, active.yaw - Math.PI * 0.5 + 0.52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, pz, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
+      const px = ox + size * 0.5, pz = oy + size * 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.beginPath(); ctx.moveTo(px, pz);
+      ctx.arc(px, pz, 24 * dpr, active.yaw - Math.PI * 0.5 - 0.52, active.yaw - Math.PI * 0.5 + 0.52);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(px, pz, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Radar border + N compass label
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeRect(ox, oy, size, size);
+    ctx.font = `800 ${9.5 * dpr}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(248,250,252,0.75)';
+    ctx.fillText('N', ox + size * 0.5, oy + 11 * dpr);
+
+    // Current District Zone Readout right below minimap
+    const distZone = this._getDistrictAt(cxWorld, czWorld);
+    if (distZone) {
+      const by = oy + size + 5 * dpr;
+      const bh = 22 * dpr;
+      ctx.fillStyle = 'rgba(15,23,42,0.82)';
+      ctx.fillRect(ox, by, size, bh);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.strokeRect(ox, by, size, bh);
+      ctx.fillStyle = distZone.color || '#38bdf8';
+      ctx.fillRect(ox, by, 3.5 * dpr, bh);
+      ctx.font = `700 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${distZone.name}`, ox + 9 * dpr, by + 14.5 * dpr);
+      ctx.font = `600 ${9 * dpr}px monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`${Math.round(cxWorld)},${Math.round(czWorld)}`, ox + size - 6 * dpr, by + 14.5 * dpr);
     }
     ctx.restore();
   }

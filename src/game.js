@@ -19,9 +19,9 @@ const BOT_NAMES = [
   'WOLF', 'LYNX', 'FROST', 'HAWKEYE',
 ];
 const MODE_ORDER = ['tdm', 'bomb', 'ffa', 'drone'];
-const MATCH_DURATION = 180;
+const MATCH_DURATION = 240;
 const SCORE_LIMIT = 2500;
-const BOMB_ROUND_TIME = 110;
+const BOMB_ROUND_TIME = 135;
 const BOMB_FREEZE_TIME = 2.5;
 const BOMB_FUSE_TIME = 40;
 const BOMB_PLANT_TIME = 3.0;
@@ -128,6 +128,9 @@ export class VoxelStrikeGame {
     this.lockProgress = 0;
     this.lockBeepTimer = 0;
     this.lastViewProj = new Float32Array(16);
+    this._queryStamp = 1;
+    this._queryBuf = [];
+    this.minimapCanvas = null;
 
     this.loadMap(this.mapId);
     this._bindEvents();
@@ -180,8 +183,100 @@ export class VoxelStrikeGame {
   // ===== MAP & MATCH SETUP =====
   loadMap(mapId) {
     this.mapId = mapId;
-    this.map = buildMap(mapId, { bombLarge: this.isBombMode() });
+    this.map = buildMap(mapId);
     this.renderer.buildStaticWorld(this.map.boxes);
+    this._buildMinimapCache();
+  }
+
+  _buildMinimapCache() {
+    const map = this.map;
+    if (!map) return;
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    if (!ctx) { this.minimapCanvas = null; return; }
+
+    const half = map.playHalf || map.halfSize;
+    const span = half * 2;
+    const toX = (x) => ((x + half) / span) * S;
+    const toZ = (z) => ((z + half) / span) * S;
+    const toW = (v) => (v / span) * S;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, S, S);
+
+    if (map.districts) {
+      for (const d of map.districts) {
+        ctx.fillStyle = 'rgba(148,163,184,0.06)';
+        ctx.fillRect(toX(d.minX), toZ(d.minZ), toW(d.maxX - d.minX), toW(d.maxZ - d.minZ));
+        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(toX(d.minX), toZ(d.minZ), toW(d.maxX - d.minX), toW(d.maxZ - d.minZ));
+      }
+    }
+
+    // Roads & connector avenues
+    ctx.fillStyle = 'rgba(51,65,85,0.68)';
+    for (const b of map.boxes) {
+      if (!b.collidable && b.maxY <= 0.14 && (b.w >= 8 || b.d >= 8) && b.w < span && b.d < span) {
+        ctx.fillRect(toX(b.minX), toZ(b.minZ), Math.max(1.5, toW(b.w)), Math.max(1.5, toW(b.d)));
+      }
+    }
+
+    // Architecture, elevated overpasses, landmarks & cover (baked once offscreen)
+    const maxWallDim = span * 0.92;
+    for (const b of map.boxes) {
+      if (!b.collidable || b.maxY <= 0.25 || b.w >= maxWallDim || b.d >= maxWallDim) continue;
+      if (b.minY >= 4.0) ctx.fillStyle = 'rgba(167,139,250,0.46)';
+      else if (b.maxY >= 12) ctx.fillStyle = 'rgba(251,191,36,0.58)';
+      else if (b.maxY >= 3.2) ctx.fillStyle = 'rgba(148,163,184,0.55)';
+      else ctx.fillStyle = 'rgba(100,116,139,0.44)';
+      ctx.fillRect(toX(b.minX), toZ(b.minZ), Math.max(1.2, toW(b.w)), Math.max(1.2, toW(b.d)));
+    }
+    this.minimapCanvas = c;
+  }
+
+  _getDistrictAt(x, z) {
+    const list = this.map && this.map.districts;
+    if (!list) return null;
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ) return d;
+    }
+    return list[0] || null;
+  }
+
+  _queryGridBoxes(minX, maxX, minZ, maxZ) {
+    const grid = this.map && this.map.grid;
+    if (!grid) return this.map ? this.map.boxes : [];
+    const out = this._queryBuf;
+    out.length = 0;
+    const stamp = ++this._queryStamp;
+    const inv = 1 / grid.cellSize;
+    const mb = grid.minBound;
+    const cols = grid.cols;
+    const rows = grid.rows;
+    const c0 = Math.max(0, Math.min(cols - 1, Math.floor((minX - mb) * inv)));
+    const c1 = Math.max(0, Math.min(cols - 1, Math.floor((maxX - mb) * inv)));
+    const r0 = Math.max(0, Math.min(rows - 1, Math.floor((minZ - mb) * inv)));
+    const r1 = Math.max(0, Math.min(rows - 1, Math.floor((maxZ - mb) * inv)));
+    const cells = grid.cells;
+    for (let r = r0; r <= r1; r++) {
+      const rowOff = r * cols;
+      for (let c = c0; c <= c1; c++) {
+        const list = cells[rowOff + c];
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (b._stamp !== stamp) {
+            b._stamp = stamp;
+            out.push(b);
+          }
+        }
+      }
+    }
+    return out;
   }
 
   startMatch() {
@@ -329,41 +424,59 @@ export class VoxelStrikeGame {
   }
 
   _pickSpawnPoint(team, slotIdx = null) {
+    const isExposedTo = (sp, ent) => {
+      const dist = v3Dist(sp, ent);
+      if (dist > 110) return false;
+      const from = vec3(sp.x, (sp.y || 0) + 1.55, sp.z);
+      const to = vec3(ent.x - from.x, (ent.y || 0) + 1.55 - from.y, ent.z - from.z);
+      const d = Math.max(v3Len(to), 0.01);
+      return this._raycastWorld(from, v3Scale(to, 1 / d), d) >= d - 1.0;
+    };
+
     if (this.isTeamMode() && this.map.teamSpawns && this.map.teamSpawns[team]) {
       const list = this.map.teamSpawns[team];
       if (slotIdx !== null) return list[slotIdx % list.length];
-      // Mid-match respawn: pick team spawn farthest from hostile entities
-      let best = list[0], bestScore = -1;
+      let best = list[0], bestScore = -1e9;
       for (const sp of list) {
         let minEnemy = 999;
+        let exposed = false;
         for (const b of this.bots) {
           if (!b.alive || b.team === team) continue;
-          minEnemy = Math.min(minEnemy, v3Dist(sp, b));
+          const d = v3Dist(sp, b);
+          if (d < minEnemy) minEnemy = d;
+          if (!exposed && isExposedTo(sp, b)) exposed = true;
         }
         if (this.player && this.player.alive && this.player.team !== team) {
-          minEnemy = Math.min(minEnemy, v3Dist(sp, this.player));
+          const d = v3Dist(sp, this.player);
+          if (d < minEnemy) minEnemy = d;
+          if (!exposed && isExposedTo(sp, this.player)) exposed = true;
         }
-        const score = minEnemy + Math.random() * 6;
+        const score = minEnemy + (exposed ? -90 : 75) + Math.random() * 8;
         if (score > bestScore) { bestScore = score; best = sp; }
       }
       return best;
     }
 
-    // FFA: pool infantrySpawns + teamSpawns so 16 players have plenty of well-spaced points
-    const pool = [
-      ...this.map.infantrySpawns,
-      ...(this.map.teamSpawns ? [this.map.teamSpawns.blue[1], this.map.teamSpawns.blue[5], this.map.teamSpawns.red[1], this.map.teamSpawns.red[5]] : []),
-    ];
+    // FFA: pool all distributed infantrySpawns across the 6+ districts
+    const pool = this.map.infantrySpawns;
     if (slotIdx !== null) return pool[slotIdx % pool.length];
-    let best = pool[0], bestDist = -1;
+    let best = pool[0], bestScore = -1e9;
     for (const sp of pool) {
       let nearest = 999;
+      let exposed = false;
       for (const b of this.bots) {
-        if (b.alive) nearest = Math.min(nearest, v3Dist(sp, b));
+        if (!b.alive) continue;
+        const d = v3Dist(sp, b);
+        if (d < nearest) nearest = d;
+        if (!exposed && isExposedTo(sp, b)) exposed = true;
       }
-      if (this.player && this.player.alive) nearest = Math.min(nearest, v3Dist(sp, this.player));
-      const d = nearest + Math.random() * 5;
-      if (d > bestDist) { bestDist = d; best = sp; }
+      if (this.player && this.player.alive) {
+        const d = v3Dist(sp, this.player);
+        if (d < nearest) nearest = d;
+        if (!exposed && isExposedTo(sp, this.player)) exposed = true;
+      }
+      const score = nearest + (exposed ? -90 : 75) + Math.random() * 8;
+      if (score > bestScore) { bestScore = score; best = sp; }
     }
     return best;
   }
@@ -1278,14 +1391,14 @@ export class VoxelStrikeGame {
         this.camRoll = 0;
         this.currentFov = 58;
       } else {
-        const angle = this.time * 0.22;
-        const dist = Math.round(this.map.halfSize * 0.8);
-        const baseY = this.map.isLargeBomb ? 26 : 18;
-        this.camPos = vec3(Math.sin(angle) * dist, baseY + Math.sin(this.time * 0.5) * 3, Math.cos(angle) * dist);
+        const angle = this.time * 0.16;
+        const dist = 108;
+        const baseY = 44;
+        this.camPos = vec3(Math.sin(angle) * dist, baseY + Math.sin(this.time * 0.45) * 4, Math.cos(angle) * dist);
         this.camYaw = angle + Math.PI;
         this.camPitch = -0.34;
         this.camRoll = 0;
-        this.currentFov = 70;
+        this.currentFov = 72;
       }
     }
 
@@ -1432,11 +1545,11 @@ export class VoxelStrikeGame {
     const wantsCrouch = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyC']);
     const horizSpeed = Math.hypot(p.vx, p.vz);
 
-    if (wantsCrouch && p.onGround && !p.sliding && p.slideCooldown <= 0 && horizSpeed > 6.5) {
-      p.sliding = true; p.slideTimer = 0.55; p.slideCooldown = 0.72;
+    if (wantsCrouch && p.onGround && !p.sliding && p.slideCooldown <= 0 && horizSpeed > 6.0) {
+      p.sliding = true; p.slideTimer = 0.52; p.slideCooldown = 0.78;
       const dirX = mLen > 0.01 ? moveX : p.vx / horizSpeed;
       const dirZ = mLen > 0.01 ? moveZ : p.vz / horizSpeed;
-      const boost = Math.min(horizSpeed + 7.2, 23.5);
+      const boost = Math.min(horizSpeed + 5.4, 17.5);
       p.vx = dirX * boost; p.vz = dirZ * boost;
       this.audio.playSlide();
     }
@@ -1447,28 +1560,29 @@ export class VoxelStrikeGame {
     }
     p.crouching = wantsCrouch;
 
-    const baseMaxSpeed = 12.6 * w.speedMult * lerp(1, 0.65, p.adsAmount);
+    // Human-scale tactical speed: AR 9.8 m/s, Sniper 10.2 m/s, SMG 11.2 m/s (~36-50s across 400m map)
+    const baseMaxSpeed = 9.8 * w.speedMult * lerp(1, 0.65, p.adsAmount);
     if (p.sliding) {
-      const drag = Math.exp(-1.7 * dt); p.vx *= drag; p.vz *= drag;
+      const drag = Math.exp(-2.1 * dt); p.vx *= drag; p.vz *= drag;
     } else if (p.onGround) {
       const targetSpeed = p.crouching ? baseMaxSpeed * 0.62 : baseMaxSpeed;
       const tx = moveX * targetSpeed, tz = moveZ * targetSpeed;
       if (horizSpeed > targetSpeed && mLen > 0.01) {
-        p.vx = damp(p.vx, tx, 4.2, dt); p.vz = damp(p.vz, tz, 4.2, dt);
+        p.vx = damp(p.vx, tx, 4.8, dt); p.vz = damp(p.vz, tz, 4.8, dt);
       } else {
         const f = clamp(58 * dt * 0.22, 0, 1);
         p.vx = lerp(p.vx, tx, f); p.vz = lerp(p.vz, tz, f);
       }
     } else {
-      p.vx += moveX * 18 * dt; p.vz += moveZ * 18 * dt;
+      p.vx += moveX * 16 * dt; p.vz += moveZ * 16 * dt;
       const airSpd = Math.hypot(p.vx, p.vz);
-      const cap = Math.max(baseMaxSpeed * 1.75, 22);
+      const cap = Math.max(baseMaxSpeed * 1.45, 16.5);
       if (airSpd > cap) { p.vx = (p.vx / airSpd) * cap; p.vz = (p.vz / airSpd) * cap; }
     }
 
     if (this.keys['Space'] && p.onGround) {
       p.vy = 10.6; p.onGround = false;
-      if (p.sliding) { p.vx *= 1.12; p.vz *= 1.12; p.sliding = false; }
+      if (p.sliding) { p.vx *= 1.06; p.vz *= 1.06; p.sliding = false; }
     }
     p.vy -= 27.5 * dt;
 
@@ -1493,12 +1607,19 @@ export class VoxelStrikeGame {
   }
 
   _moveInfantryEntity(ent, radius, height, dt) {
-    const boxes = this.map.boxes;
     const stepHeight = 0.62;
-
     const nextX = ent.x + ent.vx * dt;
+    const nextZ = ent.z + ent.vz * dt;
+    const boxes = this._queryGridBoxes(
+      Math.min(ent.x, nextX) - radius - 0.1,
+      Math.max(ent.x, nextX) + radius + 0.1,
+      Math.min(ent.z, nextZ) - radius - 0.1,
+      Math.max(ent.z, nextZ) + radius + 0.1
+    );
+
     let blockedX = false;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (nextX + radius > b.minX && nextX - radius < b.maxX && ent.z + radius > b.minZ && ent.z - radius < b.maxZ && ent.y + height > b.minY + 0.02 && ent.y < b.maxY - 0.02) {
         if (b.maxY - ent.y <= stepHeight && ent.vy <= 1.5) ent.y = b.maxY;
@@ -1507,9 +1628,9 @@ export class VoxelStrikeGame {
     }
     if (!blockedX) ent.x = nextX; else ent.vx = 0;
 
-    const nextZ = ent.z + ent.vz * dt;
     let blockedZ = false;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (ent.x + radius > b.minX && ent.x - radius < b.maxX && nextZ + radius > b.minZ && nextZ - radius < b.maxZ && ent.y + height > b.minY + 0.02 && ent.y < b.maxY - 0.02) {
         if (b.maxY - ent.y <= stepHeight && ent.vy <= 1.5) ent.y = b.maxY;
@@ -1521,7 +1642,8 @@ export class VoxelStrikeGame {
     const nextY = ent.y + ent.vy * dt;
     ent.onGround = false;
     let resolvedY = nextY;
-    for (const b of boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (ent.x + radius > b.minX && ent.x - radius < b.maxX && ent.z + radius > b.minZ && ent.z - radius < b.maxZ) {
         if (ent.vy <= 0 && ent.y >= b.maxY - 0.35 && nextY <= b.maxY && b.maxY >= resolvedY) {
@@ -1533,8 +1655,10 @@ export class VoxelStrikeGame {
     }
     ent.y = resolvedY;
     if (ent.y < 0) { ent.y = 0; ent.vy = 0; ent.onGround = true; }
-    const lim = this.map.halfSize - 1.8;
+    // Align fallback clamp right to the physical perimeter retaining walls (±200m)
+    const lim = (this.map.playHalf || this.map.halfSize) - 0.55;
     ent.x = clamp(ent.x, -lim, lim); ent.z = clamp(ent.z, -lim, lim);
+    return { blockedX, blockedZ };
   }
 
   _startReload() {
@@ -1895,21 +2019,22 @@ export class VoxelStrikeGame {
   }
 
   _moveDroneEntity(ent, radius, dt) {
-    const boxes = this.map.boxes;
     const nx = ent.x + ent.vx * dt;
-    if (this._collidesPointBoxes(nx, ent.y, ent.z, radius, boxes)) ent.vx *= -0.35; else ent.x = nx;
+    if (this._collidesPointBoxes(nx, ent.y, ent.z, radius)) ent.vx *= -0.35; else ent.x = nx;
     const ny = ent.y + ent.vy * dt;
-    if (ny < 1.1 || ny > this.map.ceiling || this._collidesPointBoxes(ent.x, ny, ent.z, radius, boxes)) {
+    if (ny < 1.1 || ny > this.map.ceiling || this._collidesPointBoxes(ent.x, ny, ent.z, radius)) {
       ent.vy *= -0.35; ent.y = clamp(ent.y, 1.1, this.map.ceiling);
     } else ent.y = ny;
     const nz = ent.z + ent.vz * dt;
-    if (this._collidesPointBoxes(ent.x, ent.y, nz, radius, boxes)) ent.vz *= -0.35; else ent.z = nz;
-    const lim = this.map.halfSize - 2.0;
+    if (this._collidesPointBoxes(ent.x, ent.y, nz, radius)) ent.vz *= -0.35; else ent.z = nz;
+    const lim = (this.map.playHalf || this.map.halfSize) - 1.5;
     ent.x = clamp(ent.x, -lim, lim); ent.z = clamp(ent.z, -lim, lim);
   }
 
-  _collidesPointBoxes(x, y, z, r, boxes) {
-    for (const b of boxes) {
+  _collidesPointBoxes(x, y, z, r) {
+    const boxes = this._queryGridBoxes(x - r, x + r, z - r, z + r);
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
       if (!b.collidable) continue;
       if (x + r > b.minX && x - r < b.maxX && y + r > b.minY && y - r < b.maxY && z + r > b.minZ && z - r < b.maxZ) return true;
     }
@@ -2179,7 +2304,7 @@ export class VoxelStrikeGame {
   // ===== AI INFANTRY (TDM / BOMB / FFA) & DRONES =====
   _findBotEnemyTarget(bot, eye) {
     const candidates = [];
-    const maxVision = this.isBombMode() ? 98 : 66;
+    const maxVision = this.isBombMode() ? 115 : 96;
     const pTarget = this.killstreakDroneTimer > 0 && this.drone && this.drone.alive ? this.drone : this.player;
     if (pTarget && pTarget.alive && this._areHostile(bot, pTarget)) {
       const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.3;
@@ -2206,33 +2331,104 @@ export class VoxelStrikeGame {
     return null;
   }
 
+  _findNearestNavNode(x, z) {
+    const nodes = this.map && this.map.navNodes;
+    if (!nodes || !nodes.length) return null;
+    let best = nodes[0], bestD = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
+      if (d < bestD) { bestD = d; best = n; }
+    }
+    return best;
+  }
+
+  _pickNavStepToward(bot, goalPt) {
+    const nodes = this.map && this.map.navNodes;
+    if (!nodes || !nodes.length) return goalPt;
+    if (goalPt && Math.hypot(goalPt.x - bot.x, goalPt.z - bot.z) < 28) {
+      return goalPt;
+    }
+    let cur = (bot.navNodeId !== undefined && nodes[bot.navNodeId])
+      ? nodes[bot.navNodeId]
+      : this._findNearestNavNode(bot.x, bot.z);
+    if (!cur) return goalPt;
+
+    // If far from current node, walk to nearest node first
+    if (Math.hypot(cur.x - bot.x, cur.z - bot.z) > 12) {
+      cur = this._findNearestNavNode(bot.x, bot.z);
+      bot.navNodeId = cur.id;
+      return vec3(cur.x + (Math.random() - 0.5) * 4, 0, cur.z + (Math.random() - 0.5) * 4);
+    }
+
+    // Choose neighbor node progressing toward goalPt (or patrol organically without backtracking)
+    const nbrs = cur.neighbors && cur.neighbors.length ? cur.neighbors : [cur.id];
+    let chosen = nodes[nbrs[0]];
+    if (goalPt) {
+      let bestScore = Infinity;
+      for (let i = 0; i < nbrs.length; i++) {
+        const nb = nodes[nbrs[i]];
+        const dGoal = Math.hypot(nb.x - goalPt.x, nb.z - goalPt.z);
+        const backPenalty = nb.id === bot.prevNavNodeId ? 42 : 0;
+        const score = dGoal + backPenalty + Math.random() * 24;
+        if (score < bestScore) { bestScore = score; chosen = nb; }
+      }
+    } else {
+      const fresh = nbrs.filter((id) => id !== bot.prevNavNodeId);
+      const pickList = fresh.length ? fresh : nbrs;
+      chosen = nodes[pickList[Math.floor(Math.random() * pickList.length)]];
+    }
+    bot.prevNavNodeId = cur.id;
+    bot.navNodeId = chosen.id;
+    return vec3(chosen.x + (Math.random() - 0.5) * 5, 0, chosen.z + (Math.random() - 0.5) * 5);
+  }
+
   _pickBombObjectiveWaypoint(bot) {
     const bm = this.bombMatch;
     const sites = this.map.bombSites || [];
-    const span = (this.map.halfSize - 10) * 2;
-    if (!bm || sites.length === 0) return vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+    if (!bm || sites.length === 0) return this._pickNavStepToward(bot, null);
 
     const getSite = (id) => sites.find((s) => s.id === id) || sites[0];
-
+    let goal;
     if (bot.team === 'red') {
       if (bm.bombState === 'planted' && bm.bombPos) {
         const ang = Math.random() * Math.PI * 2;
         const rad = 5 + Math.random() * 9;
-        return vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
+        goal = vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
+      } else if (bm.bombState === 'dropped' && bm.bombPos) {
+        goal = vec3(bm.bombPos.x, 0, bm.bombPos.z);
+      } else {
+        const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
+        const jitter = bm.carrierId === bot.id ? 2.0 : 8.0;
+        goal = vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
       }
-      if (bm.bombState === 'dropped' && bm.bombPos) {
-        return vec3(bm.bombPos.x, 0, bm.bombPos.z);
-      }
-      const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
-      const jitter = bm.carrierId === bot.id ? 2.0 : 8.0;
-      return vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
     } else {
       if (bm.bombState === 'planted' && bm.bombPos) {
-        return vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
+        goal = vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
+      } else {
+        const site = getSite(bot.siteGoal || 'A');
+        goal = vec3(site.x + (Math.random() - 0.5) * 14, 0, site.z + (Math.random() - 0.5) * 14);
       }
-      const site = getSite(bot.siteGoal || 'A');
-      return vec3(site.x + (Math.random() - 0.5) * 14, 0, site.z + (Math.random() - 0.5) * 14);
     }
+    return this._pickNavStepToward(bot, goal);
+  }
+
+  _pickCombatPatrolGoal(bot) {
+    // Steer bots organically toward active districts / enemy clusters so the 400m city always has lively engagements
+    if (Math.random() < 0.62) {
+      let bestEnemy = null, bestD = Infinity;
+      if (this.player && this.player.alive && this._areHostile(bot, this.player)) {
+        bestEnemy = this.player;
+        bestD = Math.hypot(this.player.x - bot.x, this.player.z - bot.z);
+      }
+      for (const other of this.bots) {
+        if (other === bot || !other.alive || !this._areHostile(bot, other)) continue;
+        const d = Math.hypot(other.x - bot.x, other.z - bot.z);
+        if (d < bestD) { bestD = d; bestEnemy = other; }
+      }
+      if (bestEnemy) return this._pickNavStepToward(bot, bestEnemy);
+    }
+    return this._pickNavStepToward(bot, null);
   }
 
   _updateBots(dt) {
@@ -2253,6 +2449,9 @@ export class VoxelStrikeGame {
             bot.hp = INFANTRY_WEAPONS[bot.weaponId].maxHp;
             bot.alive = true;
             bot.cachedTarget = null;
+            bot.navNodeId = undefined;
+            bot.prevNavNodeId = undefined;
+            bot.stuckTimer = 0;
           }
         }
         continue;
@@ -2316,13 +2515,12 @@ export class VoxelStrikeGame {
       }
 
       if (bot.aiTimer <= 0) {
-        bot.aiTimer = 1.0 + Math.random() * 1.4;
+        bot.aiTimer = 1.4 + Math.random() * 1.4;
         bot.strafeDir = Math.random() > 0.5 ? 1 : -1;
-        if (!tgt) {
-          const span = (this.map.halfSize - 10) * 2;
+        if (!tgt && (!bot.waypoint || Math.hypot(bot.waypoint.x - bot.x, bot.waypoint.z - bot.z) < 7)) {
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+            : this._pickCombatPatrolGoal(bot);
         }
       }
 
@@ -2335,7 +2533,7 @@ export class VoxelStrikeGame {
         bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(te.x - bot.x, -(te.z - bot.z)), dt * 6.8);
         const right = rightFromYaw(bot.yaw), fwd = { x: Math.sin(bot.yaw), z: -Math.cos(bot.yaw) };
         moveX = right.x * bot.strafeDir * 0.8; moveZ = right.z * bot.strafeDir * 0.8;
-        if (distToTarget > 22) { moveX += fwd.x * 0.6; moveZ += fwd.z * 0.6; }
+        if (distToTarget > 24) { moveX += fwd.x * 0.65; moveZ += fwd.z * 0.65; }
         else if (distToTarget < 9) { moveX -= fwd.x * 0.5; moveZ -= fwd.z * 0.5; }
 
         if (bot.fireCooldown <= 0) {
@@ -2348,11 +2546,11 @@ export class VoxelStrikeGame {
             y: ty - eye.y + (Math.random() - 0.5) * 1.3,
             z: te.z - eye.z + (Math.random() - 0.5) * 2.3,
           });
-          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, this.isBombMode() ? 105 : 70)));
+          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, 120)));
           const tracerCol = bot.team === 'blue' ? [0.24, 0.80, 1.0] : (bot.team === 'red' ? [1.0, 0.35, 0.22] : [1.0, 0.68, 0.22]);
           this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol, thickness: 0.032, life: 0.12, maxLife: 0.12 });
 
-          const hitChance = clamp(0.45 - distToTarget * 0.0046 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.12, 0.44);
+          const hitChance = clamp(0.44 - distToTarget * 0.0038 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.10, 0.44);
           if (Math.random() < hitChance) {
             const dmg = w.id === 'sniper' ? 26 : (w.id === 'shotgun' ? 18 : 11);
             if (tgt.kind === 'player') {
@@ -2363,26 +2561,47 @@ export class VoxelStrikeGame {
           }
         }
       } else {
+        if (!bot.waypoint) {
+          bot.waypoint = this.isBombMode() ? this._pickBombObjectiveWaypoint(bot) : this._pickCombatPatrolGoal(bot);
+        }
         const dx = bot.waypoint.x - bot.x, dz = bot.waypoint.z - bot.z, dLen = Math.hypot(dx, dz);
-        if (dLen < 3.0) {
-          const span = (this.map.halfSize - 10) * 2;
+        if (dLen < 5.5) {
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
+            : this._pickCombatPatrolGoal(bot);
         } else {
           moveX = dx / dLen; moveZ = dz / dLen;
-          bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5);
+          bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5.5);
         }
       }
 
-      const botSpd = this.isBombMode() ? 8.8 : 7.6;
+      const botSpd = this.isBombMode() ? 8.8 : 8.4;
       bot.vx = damp(bot.vx, moveX * botSpd, 8, dt); bot.vz = damp(bot.vz, moveZ * botSpd, 8, dt);
       if (!performingBombAction && bot.jumpTimer <= 0 && bot.onGround) {
-        bot.jumpTimer = 2.0 + Math.random() * 2.5;
-        if (Math.random() < 0.4) bot.vy = 9.5;
+        bot.jumpTimer = 2.4 + Math.random() * 2.5;
+        if (Math.random() < 0.32) bot.vy = 9.5;
       }
       bot.vy -= 27.5 * dt;
-      this._moveInfantryEntity(bot, 0.42, 1.85, dt);
+      const moveRes = this._moveInfantryEntity(bot, 0.42, 1.85, dt);
+
+      // Anti-stuck obstacle avoidance: steer laterally around walls or pick next reachable navNode
+      if (!performingBombAction && (moveRes.blockedX || moveRes.blockedZ)) {
+        bot.stuckTimer = (bot.stuckTimer || 0) + dt;
+        if (bot.stuckTimer > 0.35) {
+          bot.stuckTimer = 0;
+          bot.strafeDir = -(bot.strafeDir || 1);
+          const nearest = this._findNearestNavNode(bot.x, bot.z);
+          if (nearest) {
+            bot.navNodeId = nearest.id;
+            const nbrs = nearest.neighbors;
+            const pick = nbrs && nbrs.length ? this.map.navNodes[nbrs[Math.floor(Math.random() * nbrs.length)]] : nearest;
+            bot.waypoint = vec3(pick.x + (Math.random() - 0.5) * 4, 0, pick.z + (Math.random() - 0.5) * 4);
+          }
+        }
+      } else {
+        bot.stuckTimer = Math.max(0, (bot.stuckTimer || 0) - dt * 2);
+      }
+
       const spd = Math.hypot(bot.vx, bot.vz);
       if (bot.onGround && spd > 0.5) bot.walkCycle += dt * spd * 1.1;
     }
@@ -2797,11 +3016,61 @@ export class VoxelStrikeGame {
   }
 
   _raycastWorld(origin, dir, maxDist) {
+    const grid = this.map && this.map.grid;
+    if (!grid) {
+      let best = maxDist;
+      for (const b of this.map.boxes) {
+        if (!b.collidable) continue;
+        const t = rayIntersectAABB(origin, dir, b, best);
+        if (t !== null && t < best) best = t;
+      }
+      return best;
+    }
+
+    const cs = grid.cellSize;
+    const mb = grid.minBound;
+    const cols = grid.cols;
+    const rows = grid.rows;
+    const cells = grid.cells;
+    let cx = Math.floor((origin.x - mb) / cs);
+    let cz = Math.floor((origin.z - mb) / cs);
+    if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+    if (cz < 0) cz = 0; else if (cz >= rows) cz = rows - 1;
+
+    const dx = dir.x, dz = dir.z;
+    const stepX = dx >= 0 ? 1 : -1;
+    const stepZ = dz >= 0 ? 1 : -1;
+    const tDeltaX = Math.abs(dx) > 1e-7 ? Math.abs(cs / dx) : 1e30;
+    const tDeltaZ = Math.abs(dz) > 1e-7 ? Math.abs(cs / dz) : 1e30;
+    let tMaxX = Math.abs(dx) > 1e-7 ? ((mb + (cx + (stepX > 0 ? 1 : 0)) * cs) - origin.x) / dx : 1e30;
+    let tMaxZ = Math.abs(dz) > 1e-7 ? ((mb + (cz + (stepZ > 0 ? 1 : 0)) * cs) - origin.z) / dz : 1e30;
+    if (tMaxX < 0) tMaxX = 0;
+    if (tMaxZ < 0) tMaxZ = 0;
+
     let best = maxDist;
-    for (const b of this.map.boxes) {
-      if (!b.collidable) continue;
-      const t = rayIntersectAABB(origin, dir, b, best);
-      if (t !== null && t < best) best = t;
+    const stamp = ++this._queryStamp;
+    const maxSteps = cols + rows + 4;
+
+    for (let step = 0; step < maxSteps; step++) {
+      const list = cells[cz * cols + cx];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (b._stamp === stamp) continue;
+        b._stamp = stamp;
+        const t = rayIntersectAABB(origin, dir, b, best);
+        if (t !== null && t < best) best = t;
+      }
+      if (tMaxX < tMaxZ) {
+        if (tMaxX > best) break;
+        cx += stepX;
+        tMaxX += tDeltaX;
+        if (cx < 0 || cx >= cols) break;
+      } else {
+        if (tMaxZ > best) break;
+        cz += stepZ;
+        tMaxZ += tDeltaZ;
+        if (cz < 0 || cz >= rows) break;
+      }
     }
     return best;
   }
@@ -2820,7 +3089,7 @@ export class VoxelStrikeGame {
     const fwd = forwardFromYawPitch(this.camYaw, this.camPitch);
     const right = rightFromYaw(this.camYaw);
     const up = { x: -right.x * Math.sin(this.camRoll), y: Math.cos(this.camRoll), z: -right.z * Math.sin(this.camRoll) };
-    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 480), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
+    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 620), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
     this.lastViewProj.set(viewProj);
 
     // Live 3D Drone Garage Showcase when in Garage tab!
@@ -3552,64 +3821,144 @@ export class VoxelStrikeGame {
   }
 
   _drawMinimap(ctx, dpr) {
-    const size = (this.isBombMode() ? 148 : 136) * dpr, ox = 16 * dpr, oy = 16 * dpr, scale = size / (this.map.halfSize * 2);
-    const toMX = (x) => ox + (x + this.map.halfSize) * scale, toMZ = (z) => oy + (z + this.map.halfSize) * scale;
-    const maxWallDim = this.map.halfSize * 1.8;
+    const size = 158 * dpr;
+    const ox = 16 * dpr;
+    const oy = 16 * dpr;
+    const halfMap = this.map.playHalf || this.map.halfSize;
+    const spanMap = halfMap * 2;
+    const active = this.isPilotingDrone() ? this.drone : (this.player && this.player.alive ? this.player : this._getSpectateTarget());
+    const cxWorld = active ? active.x : 0;
+    const czWorld = active ? active.z : 0;
+
+    // Player-centered 220m x 220m tactical radar view (high detail on a 400m x 400m city!)
+    const radarRange = 110; // half-width in meters (220m total span)
+    const scale = size / (radarRange * 2);
+    const toMX = (x) => ox + size * 0.5 + (x - cxWorld) * scale;
+    const toMZ = (z) => oy + size * 0.5 + (z - czWorld) * scale;
+    const clampR = (mx, mz) => ({
+      x: clamp(mx, ox + 8 * dpr, ox + size - 8 * dpr),
+      z: clamp(mz, oy + 8 * dpr, oy + size - 8 * dpr),
+    });
 
     ctx.save();
-    ctx.fillStyle = 'rgba(15,23,42,0.74)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr;
-    ctx.fillRect(ox, oy, size, size); ctx.strokeRect(ox, oy, size, size);
-    ctx.fillStyle = 'rgba(148,163,184,0.38)';
-    for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < maxWallDim && b.d < maxWallDim) ctx.fillRect(toMX(b.minX), toMZ(b.minZ), Math.max(2, b.w * scale), Math.max(2, b.d * scale));
+    ctx.fillStyle = 'rgba(10,16,28,0.86)';
+    ctx.fillRect(ox, oy, size, size);
+
+    // Clip to radar viewport and blit pre-baked static map blueprint (zero per-frame box loop!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox, oy, size, size);
+    ctx.clip();
+
+    if (this.minimapCanvas) {
+      const cacheSize = this.minimapCanvas.width;
+      const dx = ox + size * 0.5 - (cxWorld + halfMap) * scale;
+      const dz = oy + size * 0.5 - (czWorld + halfMap) * scale;
+      ctx.drawImage(this.minimapCanvas, 0, 0, cacheSize, cacheSize, dx, dz, spanMap * scale, spanMap * scale);
+    }
+
+    // Subtle radar range ring
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath();
+    ctx.arc(ox + size * 0.5, oy + size * 0.5, size * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
 
     if (this.mode === 'drone') {
       for (const ring of this.map.boostRings) {
         if (ring.cooldown > 0) continue;
+        const rx = toMX(ring.x), rz = toMZ(ring.z);
+        if (rx < ox - 6 || rx > ox + size + 6 || rz < oy - 6 || rz > oy + size + 6) continue;
         ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5 * dpr;
-        ctx.beginPath(); ctx.arc(toMX(ring.x), toMZ(ring.z), 3.5 * dpr, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rx, rz, 3.5 * dpr, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
-    // Bomb Sites A & B + C4 on minimap
+    // Bomb Sites A & B + C4 (clamped to radar edge if off-radar so players always know direction!)
     if (this.isBombMode() && this.map.bombSites) {
       ctx.font = `900 ${10 * dpr}px monospace`;
       ctx.textAlign = 'center';
       for (const site of this.map.bombSites) {
-        const sx = toMX(site.x), sz = toMZ(site.z);
-        ctx.fillStyle = 'rgba(245,158,11,0.28)';
+        const pt = clampR(toMX(site.x), toMZ(site.z));
+        ctx.fillStyle = 'rgba(245,158,11,0.34)';
         ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 1.2 * dpr;
-        ctx.fillRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
-        ctx.strokeRect(sx - 7 * dpr, sz - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.lineWidth = 1.3 * dpr;
+        ctx.fillRect(pt.x - 7 * dpr, pt.z - 7 * dpr, 14 * dpr, 14 * dpr);
+        ctx.strokeRect(pt.x - 7 * dpr, pt.z - 7 * dpr, 14 * dpr, 14 * dpr);
         ctx.fillStyle = '#fde68a';
-        ctx.fillText(site.id, sx, sz + 3.5 * dpr);
+        ctx.fillText(site.id, pt.x, pt.z + 3.5 * dpr);
       }
       const bm = this.bombMatch;
       if (bm && bm.bombPos && (bm.bombState === 'dropped' || bm.bombState === 'planted')) {
-        const bx = toMX(bm.bombPos.x), bz = toMZ(bm.bombPos.z);
+        const pt = clampR(toMX(bm.bombPos.x), toMZ(bm.bombPos.z));
         ctx.fillStyle = bm.bombState === 'planted' ? (Math.sin(this.time * 12) > 0 ? '#ef4444' : '#fbbf24') : '#fbbf24';
-        ctx.beginPath(); ctx.arc(bx, bz, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.z, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
       }
     }
 
+    // Bots & Drones (allies clamped softly to edge; enemies shown within radar range)
     for (const e of (this.mode === 'drone' ? this.enemyDrones : this.bots)) {
       if (!e.alive) continue;
       const ally = this.isTeamMode() && this.player && e.team === this.player.team;
+      let mx = toMX(e.x), mz = toMZ(e.z);
+      if (mx < ox || mx > ox + size || mz < oy || mz > oy + size) {
+        if (!ally) continue;
+        const c = clampR(mx, mz);
+        mx = c.x; mz = c.z;
+      }
       ctx.fillStyle = ally ? '#38bdf8' : '#ef4444';
-      ctx.beginPath(); ctx.arc(toMX(e.x), toMZ(e.z), (ally ? 3.4 : 3.1) * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, mz, (ally ? 3.5 : 3.2) * dpr, 0, Math.PI * 2); ctx.fill();
     }
     for (const peer of this.net.peers.values()) {
       if (!peer.smooth || !peer.smooth.alive) continue;
       const ally = this.isTeamMode() && this.player && peer.smooth.team === this.player.team;
+      const mx = toMX(peer.smooth.x), mz = toMZ(peer.smooth.z);
+      if (mx < ox || mx > ox + size || mz < oy || mz > oy + size) continue;
       ctx.fillStyle = ally ? '#38bdf8' : '#34d399';
-      ctx.beginPath(); ctx.arc(toMX(peer.smooth.x), toMZ(peer.smooth.z), 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, mz, 3.8 * dpr, 0, Math.PI * 2); ctx.fill();
     }
-    const active = this.isPilotingDrone() ? this.drone : (this.player && this.player.alive ? this.player : this._getSpectateTarget());
+
+    // Active player centered arrow & FOV cone
     if (active && active.alive) {
-      const px = toMX(active.x), pz = toMZ(active.z);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(px, pz);
-      ctx.arc(px, pz, 22 * dpr, active.yaw - Math.PI * 0.5 - 0.52, active.yaw - Math.PI * 0.5 + 0.52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, pz, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
+      const px = ox + size * 0.5, pz = oy + size * 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.beginPath(); ctx.moveTo(px, pz);
+      ctx.arc(px, pz, 24 * dpr, active.yaw - Math.PI * 0.5 - 0.52, active.yaw - Math.PI * 0.5 + 0.52);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(px, pz, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Radar border + N compass label
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeRect(ox, oy, size, size);
+    ctx.font = `800 ${9.5 * dpr}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(248,250,252,0.75)';
+    ctx.fillText('N', ox + size * 0.5, oy + 11 * dpr);
+
+    // Current District Zone Readout right below minimap
+    const distZone = this._getDistrictAt(cxWorld, czWorld);
+    if (distZone) {
+      const by = oy + size + 5 * dpr;
+      const bh = 22 * dpr;
+      ctx.fillStyle = 'rgba(15,23,42,0.82)';
+      ctx.fillRect(ox, by, size, bh);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.strokeRect(ox, by, size, bh);
+      ctx.fillStyle = distZone.color || '#38bdf8';
+      ctx.fillRect(ox, by, 3.5 * dpr, bh);
+      ctx.font = `700 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${distZone.name}`, ox + 9 * dpr, by + 14.5 * dpr);
+      ctx.font = `600 ${9 * dpr}px monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`${Math.round(cxWorld)},${Math.round(czWorld)}`, ox + size - 6 * dpr, by + 14.5 * dpr);
     }
     ctx.restore();
   }

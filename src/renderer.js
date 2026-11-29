@@ -415,8 +415,8 @@ export class VoxelRenderer {
 
     for (let i = 0; i < boxes.length; i++) {
       const b = boxes[i];
-      // Ground plane, huge road strips, perimeter walls, and tall skyline landmarks (>14m) stay always visible
-      if (b.w >= 68 || b.d >= 68 || b.maxY >= 14.5) {
+      // Ground/ocean planes and tall skyline landmarks (>=20m) stay always visible; buildings/ridges cull per 64m chunk
+      if (b.w >= 96 || b.d >= 96 || b.maxY >= 20) {
         globalList.push(b);
         continue;
       }
@@ -722,8 +722,8 @@ export class VoxelRenderer {
     }
 
     this._extractFrustumPlanes(viewProj);
-    const maxMainDist = Math.max(295, (map.fogFar || 320) * 0.92);
-    const maxDetailDist = 165;
+    const maxMainDist = Math.max(255, (map.fogFar || 250) * 1.05);
+    const maxDetailDist = 155;
     for (let i = 0; i < this.staticChunks.length; i++) {
       const ch = this.staticChunks[i];
       const dist = Math.hypot(ch.cx - camPos.x, ch.cz - camPos.z) - ch.radius;

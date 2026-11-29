@@ -812,7 +812,7 @@ export class VoxelStrikeGame {
 
       // Planting check
       if (bm.phase === 'live' && bm.bombState === 'carried' && bm.carrierId === 'player') {
-        const site = (this.map.bombSites || []).find((s) => Math.hypot(p.x - s.x, p.z - s.z) <= s.radius);
+        const site = (this.map.bombSites || []).find((s) => Math.hypot(p.x - s.x, p.z - s.z) <= s.radius && Math.abs((p.y || 0) - (s.y || 0)) <= 2.4);
         if (site && holdingAction && !movingFast) {
           bm.actionType = 'plant';
           bm.actionSite = site;
@@ -1560,8 +1560,8 @@ export class VoxelStrikeGame {
     }
     p.crouching = wantsCrouch;
 
-    // Human-scale tactical speed: AR 9.8 m/s, Sniper 10.2 m/s, SMG 11.2 m/s (~36-50s across 400m map)
-    const baseMaxSpeed = 9.8 * w.speedMult * lerp(1, 0.65, p.adsAmount);
+    // Human-scale tactical speed: AR 9.2 m/s, Sniper 9.6 m/s, SMG 10.5 m/s (~42-56s across twisting 400m maps)
+    const baseMaxSpeed = 9.2 * w.speedMult * lerp(1, 0.65, p.adsAmount);
     if (p.sliding) {
       const drag = Math.exp(-2.1 * dt); p.vx *= drag; p.vz *= drag;
     } else if (p.onGround) {
@@ -2481,7 +2481,7 @@ export class VoxelStrikeGame {
       if (bm && (bm.phase === 'live' || bm.phase === 'planted')) {
         // AI Attacker with C4 plants when inside site and no close threat
         if (bm.phase === 'live' && bm.bombState === 'carried' && bm.carrierId === bot.id) {
-          const site = (this.map.bombSites || []).find((s) => Math.hypot(bot.x - s.x, bot.z - s.z) <= s.radius - 0.5);
+          const site = (this.map.bombSites || []).find((s) => Math.hypot(bot.x - s.x, bot.z - s.z) <= s.radius - 0.5 && Math.abs((bot.y || 0) - (s.y || 0)) <= 2.4);
           if (site && (!tgt || tgt.dist > 14)) {
             performingBombAction = true;
             if (bm.botActorId !== bot.id) { bm.botActorId = bot.id; bm.botActionTimer = 0; }
@@ -4042,7 +4042,7 @@ export class VoxelStrikeGame {
         } else if (bm.bombState === 'dropped') {
           this.dom.bombStatusText.textContent = 'C4 已掉落！进攻方可前往拾取';
         } else if (bm.carrierId === 'player') {
-          const inSite = this.player && this.player.alive && (this.map.bombSites || []).find((s) => Math.hypot(this.player.x - s.x, this.player.z - s.z) <= s.radius);
+          const inSite = this.player && this.player.alive && (this.map.bombSites || []).find((s) => Math.hypot(this.player.x - s.x, this.player.z - s.z) <= s.radius && Math.abs((this.player.y || 0) - (s.y || 0)) <= 2.4);
           this.dom.bombStatusText.textContent = inSite
             ? `已进入 ${inSite.id} 爆破点！停稳并长按 [E] 安放 C4`
             : '你正携带 C4 · 前往地图 A / B 点安放';

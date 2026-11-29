@@ -21,9 +21,9 @@ const BOT_NAMES = [
 const MODE_ORDER = ['tdm', 'bomb', 'ffa', 'drone'];
 const MATCH_DURATION = 180;
 const SCORE_LIMIT = 2500;
-const BOMB_ROUND_TIME = 90;
+const BOMB_ROUND_TIME = 110;
 const BOMB_FREEZE_TIME = 2.5;
-const BOMB_FUSE_TIME = 35;
+const BOMB_FUSE_TIME = 40;
 const BOMB_PLANT_TIME = 3.0;
 const BOMB_DEFUSE_TIME = 4.0;
 const BOMB_WIN_ROUNDS = 4;
@@ -175,7 +175,7 @@ export class VoxelStrikeGame {
   // ===== MAP & MATCH SETUP =====
   loadMap(mapId) {
     this.mapId = mapId;
-    this.map = buildMap(mapId);
+    this.map = buildMap(mapId, { bombLarge: this.isBombMode() });
     this.renderer.buildStaticWorld(this.map.boxes);
   }
 
@@ -1024,8 +1024,10 @@ export class VoxelStrikeGame {
 
     // Mode, Player Count, Team, Map, Perspective, Weapon selectors
     this.dom.modeBtns.forEach((b) => b.addEventListener('click', () => {
+      const wasBomb = this.isBombMode();
       this.mode = b.dataset.mode;
       if (this.mode === 'drone' && this.mapId === 'sandstorm') this.loadMap('skyline');
+      else if (wasBomb !== this.isBombMode()) this.loadMap(this.mapId);
       if (this.mode === 'bomb') this.playerTeam = 'red'; // default to Attacker so player can plant C4 right away!
       this._syncMenuUI();
     }));
@@ -1256,10 +1258,11 @@ export class VoxelStrikeGame {
         this.currentFov = 58;
       } else {
         const angle = this.time * 0.22;
-        const dist = 42;
-        this.camPos = vec3(Math.sin(angle) * dist, 18 + Math.sin(this.time * 0.5) * 3, Math.cos(angle) * dist);
+        const dist = Math.round(this.map.halfSize * 0.8);
+        const baseY = this.map.isLargeBomb ? 26 : 18;
+        this.camPos = vec3(Math.sin(angle) * dist, baseY + Math.sin(this.time * 0.5) * 3, Math.cos(angle) * dist);
         this.camYaw = angle + Math.PI;
-        this.camPitch = -0.32;
+        this.camPitch = -0.34;
         this.camRoll = 0;
         this.currentFov = 70;
       }
@@ -2065,17 +2068,18 @@ export class VoxelStrikeGame {
   // ===== AI INFANTRY (TDM / BOMB / FFA) & DRONES =====
   _findBotEnemyTarget(bot, eye) {
     const candidates = [];
+    const maxVision = this.isBombMode() ? 98 : 66;
     const pTarget = this.killstreakDroneTimer > 0 && this.drone && this.drone.alive ? this.drone : this.player;
     if (pTarget && pTarget.alive && this._areHostile(bot, pTarget)) {
       const ty = this.killstreakDroneTimer > 0 ? pTarget.y : pTarget.y + 1.3;
       const dist = v3Dist(eye, vec3(pTarget.x, ty, pTarget.z));
-      if (dist < 66) candidates.push({ ent: pTarget, kind: 'player', ty, dist });
+      if (dist < maxVision) candidates.push({ ent: pTarget, kind: 'player', ty, dist });
     }
     for (const other of this.bots) {
       if (other === bot || !other.alive || !this._areHostile(bot, other)) continue;
       const ty = other.y + 1.3;
       const dist = v3Dist(eye, vec3(other.x, ty, other.z));
-      if (dist < 66) candidates.push({ ent: other, kind: 'bot', ty, dist });
+      if (dist < maxVision) candidates.push({ ent: other, kind: 'bot', ty, dist });
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => a.dist - b.dist);
@@ -2094,33 +2098,29 @@ export class VoxelStrikeGame {
   _pickBombObjectiveWaypoint(bot) {
     const bm = this.bombMatch;
     const sites = this.map.bombSites || [];
-    if (!bm || sites.length === 0) return vec3((Math.random() - 0.5) * 70, 0, (Math.random() - 0.5) * 70);
+    const span = (this.map.halfSize - 10) * 2;
+    if (!bm || sites.length === 0) return vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
 
     const getSite = (id) => sites.find((s) => s.id === id) || sites[0];
 
     if (bot.team === 'red') {
-      // Attackers
       if (bm.bombState === 'planted' && bm.bombPos) {
-        // Guard around planted C4
         const ang = Math.random() * Math.PI * 2;
-        const rad = 4 + Math.random() * 7;
+        const rad = 5 + Math.random() * 9;
         return vec3(bm.bombPos.x + Math.cos(ang) * rad, 0, bm.bombPos.z + Math.sin(ang) * rad);
       }
       if (bm.bombState === 'dropped' && bm.bombPos) {
-        // Go pick up dropped C4
         return vec3(bm.bombPos.x, 0, bm.bombPos.z);
       }
       const site = getSite(bm.carrierId === bot.id ? bm.attackSiteId : (bot.siteGoal || bm.attackSiteId));
-      const jitter = bm.carrierId === bot.id ? 1.5 : 5.5;
+      const jitter = bm.carrierId === bot.id ? 2.0 : 8.0;
       return vec3(site.x + (Math.random() - 0.5) * jitter * 2, 0, site.z + (Math.random() - 0.5) * jitter * 2);
     } else {
-      // Defenders (Blue)
       if (bm.bombState === 'planted' && bm.bombPos) {
-        // Rush to planted C4 to defuse!
         return vec3(bm.bombPos.x + (Math.random() - 0.5) * 2.5, 0, bm.bombPos.z + (Math.random() - 0.5) * 2.5);
       }
       const site = getSite(bot.siteGoal || 'A');
-      return vec3(site.x + (Math.random() - 0.5) * 10, 0, site.z + (Math.random() - 0.5) * 10);
+      return vec3(site.x + (Math.random() - 0.5) * 14, 0, site.z + (Math.random() - 0.5) * 14);
     }
   }
 
@@ -2208,9 +2208,10 @@ export class VoxelStrikeGame {
         bot.aiTimer = 1.0 + Math.random() * 1.4;
         bot.strafeDir = Math.random() > 0.5 ? 1 : -1;
         if (!tgt) {
+          const span = (this.map.halfSize - 10) * 2;
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
+            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
         }
       }
 
@@ -2236,11 +2237,11 @@ export class VoxelStrikeGame {
             y: ty - eye.y + (Math.random() - 0.5) * 1.3,
             z: te.z - eye.z + (Math.random() - 0.5) * 2.3,
           });
-          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, 70)));
+          const endPt = v3Add(eye, v3Scale(aim, Math.min(distToTarget + 2, this.isBombMode() ? 105 : 70)));
           const tracerCol = bot.team === 'blue' ? [0.24, 0.80, 1.0] : (bot.team === 'red' ? [1.0, 0.35, 0.22] : [1.0, 0.68, 0.22]);
           this.tracers.push({ x1: eye.x, y1: eye.y - 0.1, z1: eye.z, x2: endPt.x, y2: endPt.y, z2: endPt.z, color: tracerCol, thickness: 0.032, life: 0.12, maxLife: 0.12 });
 
-          const hitChance = clamp(0.45 - distToTarget * 0.0052 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.12, 0.44);
+          const hitChance = clamp(0.45 - distToTarget * 0.0046 - Math.hypot(te.vx || 0, te.vz || 0) * 0.01, 0.12, 0.44);
           if (Math.random() < hitChance) {
             const dmg = w.id === 'sniper' ? 26 : (w.id === 'shotgun' ? 18 : 11);
             if (tgt.kind === 'player') {
@@ -2253,16 +2254,18 @@ export class VoxelStrikeGame {
       } else {
         const dx = bot.waypoint.x - bot.x, dz = bot.waypoint.z - bot.z, dLen = Math.hypot(dx, dz);
         if (dLen < 3.0) {
+          const span = (this.map.halfSize - 10) * 2;
           bot.waypoint = this.isBombMode()
             ? this._pickBombObjectiveWaypoint(bot)
-            : vec3((Math.random() - 0.5) * 76, 0, (Math.random() - 0.5) * 76);
+            : vec3((Math.random() - 0.5) * span, 0, (Math.random() - 0.5) * span);
         } else {
           moveX = dx / dLen; moveZ = dz / dLen;
           bot.yaw = this._lerpAngle(bot.yaw, Math.atan2(dx, -dz), dt * 5);
         }
       }
 
-      bot.vx = damp(bot.vx, moveX * 7.6, 8, dt); bot.vz = damp(bot.vz, moveZ * 7.6, 8, dt);
+      const botSpd = this.isBombMode() ? 8.8 : 7.6;
+      bot.vx = damp(bot.vx, moveX * botSpd, 8, dt); bot.vz = damp(bot.vz, moveZ * botSpd, 8, dt);
       if (!performingBombAction && bot.jumpTimer <= 0 && bot.onGround) {
         bot.jumpTimer = 2.0 + Math.random() * 2.5;
         if (Math.random() < 0.4) bot.vy = 9.5;
@@ -2532,7 +2535,7 @@ export class VoxelStrikeGame {
     const fwd = forwardFromYawPitch(this.camYaw, this.camPitch);
     const right = rightFromYaw(this.camYaw);
     const up = { x: -right.x * Math.sin(this.camRoll), y: Math.cos(this.camRoll), z: -right.z * Math.sin(this.camRoll) };
-    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 320), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
+    const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 480), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
     this.lastViewProj.set(viewProj);
 
     // Live 3D Drone Garage Showcase when in Garage tab!
@@ -3055,14 +3058,15 @@ export class VoxelStrikeGame {
   }
 
   _drawMinimap(ctx, dpr) {
-    const size = 136 * dpr, ox = 16 * dpr, oy = 16 * dpr, scale = size / (this.map.halfSize * 2);
+    const size = (this.isBombMode() ? 148 : 136) * dpr, ox = 16 * dpr, oy = 16 * dpr, scale = size / (this.map.halfSize * 2);
     const toMX = (x) => ox + (x + this.map.halfSize) * scale, toMZ = (z) => oy + (z + this.map.halfSize) * scale;
+    const maxWallDim = this.map.halfSize * 1.8;
 
     ctx.save();
     ctx.fillStyle = 'rgba(15,23,42,0.74)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * dpr;
     ctx.fillRect(ox, oy, size, size); ctx.strokeRect(ox, oy, size, size);
     ctx.fillStyle = 'rgba(148,163,184,0.38)';
-    for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < 90 && b.d < 90) ctx.fillRect(toMX(b.minX), toMZ(b.minZ), Math.max(2, b.w * scale), Math.max(2, b.d * scale));
+    for (const b of this.map.boxes) if (b.collidable && b.maxY > 0.2 && b.w < maxWallDim && b.d < maxWallDim) ctx.fillRect(toMX(b.minX), toMZ(b.minZ), Math.max(2, b.w * scale), Math.max(2, b.d * scale));
 
     if (this.mode === 'drone') {
       for (const ring of this.map.boostRings) {

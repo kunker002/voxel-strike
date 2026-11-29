@@ -51,7 +51,124 @@ function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color
   }
 }
 
-export function buildMap(mapId) {
+const BOMB_COVER_THEMES = {
+  sandstorm: { primary: [0.80, 0.72, 0.56], crate: [0.76, 0.56, 0.34], tex: TEX.SANDSTONE },
+  skyline: { primary: [0.54, 0.60, 0.68], crate: [0.76, 0.58, 0.36], tex: TEX.CONCRETE },
+  cargo: { primary: [0.22, 0.48, 0.68], crate: [0.84, 0.58, 0.16], tex: TEX.METAL },
+  canyon: { primary: [0.64, 0.38, 0.26], crate: [0.52, 0.54, 0.58], tex: TEX.SANDSTONE },
+  arctic: { primary: [0.76, 0.88, 0.96], crate: [0.94, 0.42, 0.14], tex: TEX.CONCRETE },
+  cyber: { primary: [0.24, 0.30, 0.40], crate: [0.16, 0.78, 0.90], tex: TEX.METAL },
+  temple: { primary: [0.50, 0.54, 0.44], crate: [0.78, 0.64, 0.24], tex: TEX.SANDSTONE },
+  carrier: { primary: [0.42, 0.47, 0.54], crate: [0.78, 0.58, 0.34], tex: TEX.METAL },
+};
+
+function _expandMapForBomb(map, scale = 1.65) {
+  const newHalf = Math.round(map.halfSize * scale);
+  const scaleBox = (b) => {
+    const x = b.x * scale;
+    const z = b.z * scale;
+    const w = b.w * scale;
+    const d = b.d * scale;
+    return {
+      ...b,
+      x, z, w, d,
+      minX: x - w * 0.5,
+      maxX: x + w * 0.5,
+      minZ: z - d * 0.5,
+      maxZ: z + d * 0.5,
+    };
+  };
+  const scalePt = (p) => ({ ...p, x: p.x * scale, z: p.z * scale });
+
+  const boxes = map.boxes.map(scaleBox);
+  const jumpPads = map.jumpPads.map(scalePt);
+  const boostRings = map.boostRings.map(scalePt);
+  const infantrySpawns = map.infantrySpawns.map(scalePt);
+  const droneSpawns = map.droneSpawns.map(scalePt);
+  const teamSpawns = map.teamSpawns ? {
+    blue: map.teamSpawns.blue.map(scalePt),
+    red: map.teamSpawns.red.map(scalePt),
+  } : undefined;
+  const bombSites = (map.bombSites || []).map((s) => ({
+    ...s,
+    x: s.x * scale,
+    z: s.z * scale,
+    radius: 7.5,
+  }));
+
+  const allSpawns = [
+    ...infantrySpawns,
+    ...(teamSpawns ? [...teamSpawns.blue, ...teamSpawns.red] : []),
+  ];
+
+  // Safely add extra Bomb-Mode tactical cover without blocking spawns, stairs, or bomb-site centers
+  const tryAddCover = (cx, cz, w, h, d, color, tex) => {
+    const lim = newHalf - 4.5;
+    if (Math.abs(cx) + w * 0.5 > lim || Math.abs(cz) + d * 0.5 > lim) return;
+    const pad = 1.9;
+    const nMinX = cx - w * 0.5 - pad, nMaxX = cx + w * 0.5 + pad;
+    const nMinZ = cz - d * 0.5 - pad, nMaxZ = cz + d * 0.5 + pad;
+    for (const b of boxes) {
+      if (!b.collidable || b.maxY <= 0.1 || b.minY >= h + 0.5) continue;
+      if (nMaxX > b.minX && nMinX < b.maxX && nMaxZ > b.minZ && nMinZ < b.maxZ) return;
+    }
+    for (const sp of allSpawns) {
+      if (sp.x > nMinX - 1.2 && sp.x < nMaxX + 1.2 && sp.z > nMinZ - 1.2 && sp.z < nMaxZ + 1.2) return;
+    }
+    for (const s of bombSites) {
+      if (Math.hypot(cx - s.x, cz - s.z) < 3.4) return;
+    }
+    boxes.push(makeBox(cx, 0, cz, w, h, d, color, tex));
+  };
+
+  const theme = BOMB_COVER_THEMES[map.id] || BOMB_COVER_THEMES.sandstorm;
+
+  // Bomb-site tactical cover crates near corners of each A / B zone
+  for (const site of bombSites) {
+    tryAddCover(site.x + 5.2, site.z - 4.6, 3.0, 2.3, 2.6, theme.crate, TEX.CRATE);
+    tryAddCover(site.x - 5.2, site.z + 4.6, 2.8, 2.1, 3.0, theme.crate, TEX.CRATE);
+  }
+
+  // Expanded lane tactical cover across the 172m x 172m battlefield
+  const laneCover = [
+    [-54, -46, 5.4, 2.5, 2.2], [54, 46, 5.4, 2.5, 2.2],
+    [-54, 46, 5.4, 2.5, 2.2], [54, -46, 5.4, 2.5, 2.2],
+    [-26, -50, 2.4, 2.4, 5.2], [26, 50, 2.4, 2.4, 5.2],
+    [-26, 50, 2.4, 2.4, 5.2], [26, -50, 2.4, 2.4, 5.2],
+    [0, -48, 7.0, 2.3, 2.2], [0, 48, 7.0, 2.3, 2.2],
+    [-58, -22, 2.6, 2.8, 6.0], [58, 22, 2.6, 2.8, 6.0],
+    [-58, 22, 2.6, 2.8, 6.0], [58, -22, 2.6, 2.8, 6.0],
+  ];
+  laneCover.forEach(([cx, cz, w, h, d], idx) => {
+    tryAddCover(cx, cz, w, h, d, idx % 2 === 0 ? theme.primary : theme.crate, idx % 2 === 0 ? theme.tex : TEX.CRATE);
+  });
+
+  return {
+    ...map,
+    name: `${map.name} (大型爆破图)`,
+    halfSize: newHalf,
+    isLargeBomb: true,
+    fogNear: Math.round(map.fogNear * 1.45),
+    fogFar: Math.round(map.fogFar * 1.7),
+    boxes,
+    jumpPads,
+    boostRings,
+    infantrySpawns,
+    teamSpawns,
+    bombSites,
+    droneSpawns,
+  };
+}
+
+export function buildMap(mapId, options = {}) {
+  const map = _buildBaseMap(mapId);
+  if (options && options.bombLarge) {
+    return _expandMapForBomb(map, 1.65);
+  }
+  return map;
+}
+
+function _buildBaseMap(mapId) {
   const boxes = [];
   const jumpPads = [];
   const boostRings = [];

@@ -21,7 +21,7 @@ export const TEX = {
   GLASS: 7,
 };
 
-function makeBox(cx, bottomY, cz, w, h, d, color, tex = TEX.CONCRETE, emissive = 0, collidable = true) {
+export function makeBox(cx, bottomY, cz, w, h, d, color, tex = TEX.CONCRETE, emissive = 0, collidable = true) {
   return {
     x: cx,
     y: bottomY + h * 0.5,
@@ -44,7 +44,7 @@ function makeBox(cx, bottomY, cz, w, h, d, color, tex = TEX.CONCRETE, emissive =
 }
 
 // Smooth human-scale stairs/ramps: stepH guaranteed <= 0.42m (well under 0.62m auto-step)
-function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color, tex) {
+export function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color, tex) {
   const safeSteps = Math.max(steps, Math.ceil(totalH / 0.42));
   const stepH = totalH / safeSteps;
   const stepL = totalLen / safeSteps;
@@ -62,7 +62,7 @@ function addStairs(boxes, x0, y0, z0, width, totalH, totalLen, dir, steps, color
   }
 }
 
-function addWallWithOpening(boxes, cx, bottomY, cz, length, height, thick, axis, opening, color, tex) {
+export function addWallWithOpening(boxes, cx, bottomY, cz, length, height, thick, axis, opening, color, tex) {
   const isX = axis === 'x';
   const pushSeg = (offset, segLen, segBottom, segH) => {
     if (segLen <= 0.12 || segH <= 0.08) return;
@@ -99,7 +99,7 @@ function addWallWithOpening(boxes, cx, bottomY, cz, length, height, thick, axis,
 }
 
 // Real hollow enterable human-scale building (supports elevated baseY for mountain terraces & ship decks!)
-function addEnterableBuilding(boxes, cx, cz, w, d, floorH = 3.8, stories = 1, opts = {}) {
+export function addEnterableBuilding(boxes, cx, cz, w, d, floorH = 3.8, stories = 1, opts = {}) {
   const {
     baseY = 0,
     wallThick = 0.75,
@@ -210,7 +210,7 @@ function addEnterableBuilding(boxes, cx, cz, w, d, floorH = 3.8, stories = 1, op
   }
 }
 
-function addVehicle(boxes, cx, bottomY, cz, orient, kind, bodyCol, accentCol) {
+export function addVehicle(boxes, cx, bottomY, cz, orient, kind, bodyCol, accentCol) {
   const isX = orient === 'x';
   const dim = (len, wid) => (isX ? [len, wid] : [wid, len]);
   if (kind === 'car') {
@@ -261,19 +261,19 @@ function addTrainCar(boxes, cx, bottomY, cz, orient, col, accent) {
   }
 }
 
-function addContainer(boxes, cx, bottomY, cz, orient, color) {
+export function addContainer(boxes, cx, bottomY, cz, orient, color) {
   const w = orient === 'x' ? 10.0 : 3.4;
   const d = orient === 'x' ? 3.4 : 10.0;
   boxes.push(makeBox(cx, bottomY, cz, w, 3.2, d, color, TEX.METAL));
 }
 
-function addTree(boxes, cx, baseY, cz, trunkCol, leafCol, scale = 1.0) {
+export function addTree(boxes, cx, baseY, cz, trunkCol, leafCol, scale = 1.0) {
   boxes.push(makeBox(cx, baseY, cz, 1.1 * scale, 4.6 * scale, 1.1 * scale, trunkCol, TEX.CRATE));
   boxes.push(makeBox(cx, baseY + 3.9 * scale, cz, 5.2 * scale, 2.8 * scale, 5.2 * scale, leafCol, TEX.CONCRETE));
   boxes.push(makeBox(cx, baseY + 6.7 * scale, cz, 3.3 * scale, 2.0 * scale, 3.3 * scale, leafCol, TEX.CONCRETE));
 }
 
-function addBoulder(boxes, cx, baseY, cz, w, h, d, col, tex = TEX.SANDSTONE) {
+export function addBoulder(boxes, cx, baseY, cz, w, h, d, col, tex = TEX.SANDSTONE) {
   boxes.push(makeBox(cx, baseY, cz, w, h, d, col, tex));
   if (h >= 3.2) {
     boxes.push(makeBox(cx + w * 0.12, baseY + h * 0.72, cz - d * 0.1, w * 0.62, h * 0.45, d * 0.62, col, tex));
@@ -316,7 +316,7 @@ function addNaturalPerimeter(boxes, t, playHalf, style = 'urban') {
   }
 }
 
-function buildSpatialGrid(boxes, halfSize, cellSize = 16) {
+export function buildSpatialGrid(boxes, halfSize, cellSize = 16) {
   const minBound = -halfSize - 16;
   const maxBound = halfSize + 16;
   const cols = Math.ceil((maxBound - minBound) / cellSize);
@@ -341,7 +341,7 @@ function buildSpatialGrid(boxes, halfSize, cellSize = 16) {
   return { minBound, cellSize, cols, rows, cells, collidables };
 }
 
-function wireNavGraph(nodeCoords, edges) {
+export function wireNavGraph(nodeCoords, edges) {
   const nodes = nodeCoords.map(([x, z, y = 0], id) => ({ id, x, y, z, neighbors: [] }));
   for (const [a, b] of edges) {
     if (nodes[a] && nodes[b]) {
@@ -1372,7 +1372,7 @@ function _buildHarborLayout(boxes, t, jumpPads, boostRings, playHalf, halfSize) 
 }
 
 // ===== 8 VISUAL THEMES MAPPED ACROSS THE 4 BESPOKE LAYOUTS =====
-const MAP_THEMES = {
+export const MAP_THEMES = {
   sandstorm: {
     id: 'sandstorm', layout: 'industrial', name: '废弃工业区 Abandoned Industrial',
     skyTop: [0.26, 0.52, 0.80], skyHorizon: [0.90, 0.82, 0.70], fogColor: [0.84, 0.77, 0.66], fogNear: 95, fogFar: 245, sunDir: [0.60, 0.76, 0.35],

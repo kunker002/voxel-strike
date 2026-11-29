@@ -105,6 +105,7 @@
           <button class="tab-btn active" data-tab="play" id="tab-play">快速开战</button>
           <button class="tab-btn" data-tab="garage" id="tab-garage">无人机改装库 (3D预览)</button>
           <button class="tab-btn" data-tab="multiplayer" id="tab-multiplayer">联机对战 (WS / WebRTC)</button>
+          <button class="tab-btn editor-tab-btn" data-tab="editor" id="btn-open-editor">🛠 地图编辑器</button>
           <div id="lobby-net-pill" class="net-pill">单机离线</div>
         </div>
 
@@ -190,6 +191,11 @@
                 <div class="choice-title"><span class="paint-swatch" style="background:#64748b"></span>远洋军港与战舰</div>
                 <div class="choice-desc">海军码头 · 登舰作战与船坞</div>
               </button>
+            </div>
+
+            <div id="custom-map-section" class="hidden">
+              <div class="section-label">我的自定义地图 (本地已发布 · 支持所有对战模式)</div>
+              <div id="custom-map-grid" class="choice-row map-grid"></div>
             </div>
           </div>
 
@@ -364,6 +370,7 @@
         <h2 class="brand-title" style="font-size:22px;margin-bottom:6px;">GAME PAUSED · 暂停</h2>
         <p class="brand-sub" style="margin-bottom:18px;">按 ESC 或点击下方按钮返回战场</p>
         <button id="btn-resume" class="primary-btn">继续战斗</button>
+        <button id="btn-return-editor" class="secondary-btn hidden" style="border-color:rgba(16,185,129,0.55);color:#34d399;">🛠 返回地图编辑器继续编辑 (F4)</button>
         <button id="btn-toggle-persp" class="secondary-btn">切换第一人称 / 第三人称 (V)</button>
         <button id="btn-switch-mode-pause" class="secondary-btn">切换对战模式 (团队 / 爆破 / 个人 / 无人机)</button>
         <button id="btn-restart" class="secondary-btn">重新开始本局</button>
@@ -385,6 +392,201 @@
         <div class="brand-sub" style="margin-bottom:16px;">最高连杀：<span id="end-streak" style="color:#fbbf24;font-weight:800;">0</span></div>
         <button id="btn-play-again" class="primary-btn">再来一局</button>
         <button id="btn-end-menu" class="secondary-btn">返回大厅更换模式 / 人数 / 改装</button>
+      </div>
+    </div>
+
+    <!-- BUILT-IN KRUNKER-STYLE 3D MAP EDITOR OVERLAY -->
+    <div id="editor-overlay" class="editor-overlay hidden">
+      <!-- TOP TOOLBAR -->
+      <div class="ed-topbar">
+        <div class="ed-brand">🛠 MAP <span>EDITOR</span></div>
+        <input id="ed-map-title" class="ed-title-input" type="text" placeholder="输入地图标题（勿含单引号 '）" />
+        <select id="ed-template-select" class="ed-select" title="载入模板或导入官方地图拆解"></select>
+        <div class="ed-sep"></div>
+        <label class="ed-mini-lbl">吸附
+          <select id="ed-grid-snap" class="ed-select ed-select-sm">
+            <option value="0.5">0.5m</option>
+            <option value="1" selected>1m</option>
+            <option value="2">2m</option>
+            <option value="4">4m</option>
+            <option value="0">自由</option>
+          </select>
+        </label>
+        <button id="ed-toggle-colliders" class="ed-btn" title="显示所有实心物体的 AABB 碰撞盒线框">📦 碰撞盒</button>
+        <button id="ed-btn-undo" class="ed-btn" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+        <button id="ed-btn-redo" class="ed-btn" title="重做 (Ctrl+Y)">↷ 重做</button>
+        <div class="ed-sep"></div>
+        <button id="ed-btn-export" class="ed-btn" title="导出/导入纯文本地图文件">⇄ 导入/导出</button>
+        <button id="ed-btn-save" class="ed-btn ed-btn-blue" title="保存并发布到本地大厅地图列表">💾 保存发布</button>
+        <button id="ed-btn-playtest" class="ed-btn ed-btn-green" title="立即进入战场试玩 (快捷键 P)">▶ 试玩测试</button>
+        <button id="ed-btn-back" class="ed-btn ed-btn-danger">退出</button>
+      </div>
+
+      <!-- LEFT ASSET PALETTE -->
+      <aside class="ed-panel ed-left">
+        <div class="ed-tabs">
+          <button class="ed-tab active" data-ed-ptab="blocks">基础块</button>
+          <button class="ed-tab" data-ed-ptab="models">模型</button>
+          <button class="ed-tab" data-ed-ptab="zones">点位</button>
+          <button class="ed-tab" data-ed-ptab="logic">机关</button>
+          <button class="ed-tab" data-ed-ptab="list">列表(<span id="ed-obj-count">0</span>)</button>
+        </div>
+        <div class="ed-hint-sm">点击任意条目即可放置到视野前方地面</div>
+        <div id="ed-palette-list" class="ed-palette-list"></div>
+      </aside>
+
+      <!-- RIGHT INSPECTOR / MAP CONFIG / SCRIPT -->
+      <aside class="ed-panel ed-right">
+        <div class="ed-tabs">
+          <button class="ed-tab active" data-ed-rtab="inspector">属性</button>
+          <button class="ed-tab" data-ed-rtab="config">环境配置</button>
+          <button class="ed-tab" data-ed-rtab="script">逻辑脚本</button>
+        </div>
+
+        <!-- TAB 1: OBJECT INSPECTOR -->
+        <div id="ed-pane-inspector" class="ed-pane">
+          <div id="ed-insp-empty" class="ed-empty">在 3D 视口左键点击任意物体，或从左侧放置积木即可编辑属性</div>
+          <div id="ed-insp-body" class="hidden">
+            <div id="ed-insp-title" class="ed-insp-title">方块 Cube</div>
+            <div class="ed-quick-row">
+              <button id="ed-btn-rot" class="ed-btn" title="旋转 90° (R)">↻ 90°</button>
+              <button id="ed-btn-dup" class="ed-btn" title="复制 (Ctrl+D)">⧉ 复制</button>
+              <button id="ed-btn-focus" class="ed-btn" title="聚焦相机 (F)">◎ 聚焦</button>
+              <button id="ed-btn-del" class="ed-btn ed-btn-danger" title="删除 (Del)">🗑</button>
+            </div>
+            <div class="ed-group-lbl">位置 Position (m)</div>
+            <div class="ed-grid-3">
+              <label>X<input id="ed-in-x" type="number" step="0.5" /></label>
+              <label>Y<input id="ed-in-y" type="number" step="0.5" min="0" /></label>
+              <label>Z<input id="ed-in-z" type="number" step="0.5" /></label>
+            </div>
+            <div class="ed-group-lbl">尺寸 Size (W / H / D)</div>
+            <div class="ed-grid-3">
+              <label>宽W<input id="ed-in-w" type="number" step="0.5" min="0.25" /></label>
+              <label>高H<input id="ed-in-h" type="number" step="0.5" min="0.15" /></label>
+              <label>深D<input id="ed-in-d" type="number" step="0.5" min="0.25" /></label>
+            </div>
+            <div class="ed-grid-2">
+              <label>旋转角度°<input id="ed-in-rot" type="number" step="90" min="0" max="270" /></label>
+              <label>自发光<input id="ed-in-emissive" type="number" step="0.1" min="0" max="1" /></label>
+            </div>
+            <div class="ed-grid-2">
+              <label>颜色 Color<input id="ed-in-color" type="color" /></label>
+              <label>贴图 Texture
+                <select id="ed-in-tex">
+                  <option value="0">纯色 Solid</option>
+                  <option value="1">混凝土 Concrete</option>
+                  <option value="2">砂岩 Sandstone</option>
+                  <option value="3">木箱 Crate</option>
+                  <option value="4">地砖 Tile</option>
+                  <option value="5">金属 Metal</option>
+                  <option value="6">警示条纹 Hazard</option>
+                  <option value="7">发光玻璃 Glass</option>
+                </select>
+              </label>
+            </div>
+            <label class="ed-check-row">
+              <input id="ed-in-collidable" type="checkbox" checked />
+              <span><b>Collidable 实心碰撞</b>（取消勾选则角色可穿墙）</span>
+            </label>
+            <div id="ed-insp-extra" class="ed-extra-wrap"></div>
+            <div class="ed-note-box">💡 提示：模型碰撞盒为轴对齐长方体 (AABB)，可点顶部「📦 碰撞盒」查看真实碰撞范围。</div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MAP CONFIG -->
+        <div id="ed-pane-config" class="ed-pane hidden">
+          <div class="ed-group-lbl">一键环境预设</div>
+          <div class="ed-preset-row">
+            <button class="ed-btn" data-ed-env="desert">荒漠</button>
+            <button class="ed-btn" data-ed-env="urban">都市</button>
+            <button class="ed-btn" data-ed-env="cyber">赛博夜</button>
+            <button class="ed-btn" data-ed-env="arctic">雪原</button>
+            <button class="ed-btn" data-ed-env="sunset">黄昏</button>
+          </div>
+          <div class="ed-extra-row">
+            <label>可玩半径 (m)</label>
+            <select id="ed-cfg-size">
+              <option value="60">120m × 120m (小型快节奏)</option>
+              <option value="90">180m × 180m (中小型/跑酷)</option>
+              <option value="120">240m × 240m (中型战术)</option>
+              <option value="200">400m × 400m (超大型战场)</option>
+            </select>
+          </div>
+          <div class="ed-grid-2">
+            <label>天空顶色<input id="ed-cfg-sky-top" type="color" /></label>
+            <label>地平线色<input id="ed-cfg-sky-hor" type="color" /></label>
+          </div>
+          <div class="ed-grid-2">
+            <label>雾色 Fog<input id="ed-cfg-fog-col" type="color" /></label>
+            <label>地面颜色<input id="ed-cfg-ground-col" type="color" /></label>
+          </div>
+          <div class="ed-grid-2">
+            <label>雾起始距<input id="ed-cfg-fog-near" type="number" step="5" min="10" max="300" /></label>
+            <label>雾最远距<input id="ed-cfg-fog-far" type="number" step="10" min="60" max="500" /></label>
+          </div>
+          <div class="ed-extra-row">
+            <label>地面贴图</label>
+            <select id="ed-cfg-ground-tex">
+              <option value="4">地砖 Tile</option>
+              <option value="1">混凝土 Concrete</option>
+              <option value="2">砂岩 Sandstone</option>
+              <option value="5">金属 Metal</option>
+              <option value="0">纯色 Solid</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- TAB 3: VOXELSCRIPT LOGIC -->
+        <div id="ed-pane-script" class="ed-pane hidden">
+          <div class="ed-group-lbl">VoxelScript 逻辑脚本 (Trigger 联动)</div>
+          <div class="ed-hint-sm" style="margin-bottom:6px;">
+            用 <code>onEnter(触发器Tag) { ... }</code> 编写机关、开门、计时、传送与跑酷逻辑：
+          </div>
+          <div class="ed-preset-row">
+            <button class="ed-btn" data-ed-snippet="gate">+ 开关闸门</button>
+            <button class="ed-btn" data-ed-snippet="timer">+ 跑酷计时</button>
+            <button class="ed-btn" data-ed-snippet="tp">+ 传送弹射</button>
+          </div>
+          <textarea id="ed-script-text" class="ed-script-area" spellcheck="false" placeholder="onEnter(trigger_1) {&#10;  openGate(gate_1, 6);&#10;  message(&quot;大门已开启！&quot;);&#10;}"></textarea>
+          <div id="ed-script-status" class="ed-script-status">✓ 就绪</div>
+          <button id="ed-script-apply" class="ed-btn ed-btn-blue" style="width:100%;margin-top:6px;">编译并应用脚本</button>
+          <div class="ed-note-box">
+            支持指令：<code>openGate(tag, 秒)</code>、<code>closeGate(tag)</code>、<code>toggleGate(tag)</code>、<code>teleport(x,y,z)</code>、<code>boost(vy,fwd)</code>、<code>startTimer()</code>、<code>finishTimer()</code>、<code>addScore(分)</code>、<code>heal()</code>、<code>checkpoint()</code>、<code>message("文本")</code>
+          </div>
+        </div>
+      </aside>
+
+      <!-- BOTTOM STATUS & SHORTCUTS BAR -->
+      <div class="ed-bottombar">
+        <div id="ed-status-msg" class="ed-status-msg">右键拖拽旋转视角 · WASD+QE 自由飞行</div>
+        <div class="ed-keys-hint">
+          <span><b>右键拖拽</b>转视角</span>
+          <span><b>WASD+QE</b>飞行(Shift加速)</span>
+          <span><b>左键</b>点选</span>
+          <span><b>R</b>旋转</span>
+          <span><b>方向键/PgUp/Dn</b>微调</span>
+          <span><b>Ctrl+D</b>复制</span>
+          <span><b>Ctrl+Z</b>撤销</span>
+          <span><b>P</b>试玩</span>
+        </div>
+      </div>
+
+      <!-- EXPORT / IMPORT MODAL -->
+      <div id="ed-io-modal" class="ed-modal hidden">
+        <div class="ed-modal-card">
+          <div class="ed-modal-head">
+            <span>⇄ 导出 / 导入地图文本（支持粘贴全文继续编辑）</span>
+            <button id="ed-modal-close" class="ed-btn">✕</button>
+          </div>
+          <textarea id="ed-io-text" class="ed-io-text" spellcheck="false"></textarea>
+          <div class="ed-modal-actions">
+            <button id="ed-io-copy" class="ed-btn ed-btn-blue">📋 复制文本</button>
+            <button id="ed-io-download" class="ed-btn">⬇ 下载 .txt 文件</button>
+            <label class="ed-btn" style="cursor:pointer;">📂 读取本地文件<input id="ed-io-file" type="file" accept=".txt,.json" style="display:none;" /></label>
+            <button id="ed-io-import" class="ed-btn ed-btn-green">⬆ 粘贴文本并导入</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

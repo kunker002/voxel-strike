@@ -6,12 +6,13 @@ import {
 } from './math.js';
 import { SoundEngine } from './audio.js';
 import { VoxelRenderer } from './renderer.js';
-import { buildMap, TEX } from './maps.js';
+import { buildMap, TEX, makeBox } from './maps.js';
 import {
   INFANTRY_WEAPONS, WEAPON_ORDER, DRONE_SPECS,
   DEFAULT_DRONE_LOADOUT, computeDroneConfig,
 } from './weapons.js';
 import { NetworkManager } from './network.js';
+import { MapEditorController, CustomMapStore, compileCustomMap } from './editor.js';
 
 const BOT_NAMES = [
   'VIPER', 'KRAKEN', 'PHANTOM', 'ECHO-7', 'NOVA', 'BLITZ', 'GHOST', 'REAPER',
@@ -41,7 +42,7 @@ export class VoxelStrikeGame {
     this.mode = 'tdm';           // 'tdm' | 'bomb' | 'ffa' | 'drone'
     this.playerCount = 8;        // 2 | 4 | 6 | 8 | 10 | 12 | 16
     this.playerTeam = 'blue';    // 'blue' (Blue / Defender) | 'red' (Red / Attacker)
-    this.mapId = 'sandstorm';    // 8 maps
+    this.mapId = 'sandstorm';    // 8 official maps + custom:<name>
     this.perspective = 'fps';    // 'fps' | 'tps'
     this.weaponId = 'ar';
     this.flightStyle = 'stabilized';
@@ -63,12 +64,22 @@ export class VoxelStrikeGame {
     this._netSendAccum = 0;
 
     // Runtime state
-    this.state = 'menu';         // 'menu' | 'playing' | 'paused' | 'gameover'
+    this.state = 'menu';         // 'menu' | 'editor' | 'playing' | 'paused' | 'gameover'
     this.pointerLocked = false;
     this.pointerLockFailed = false;
     this.lastMouseX = null;
     this.lastMouseY = null;
     this.mouseNormX = 0;
+
+    // Built-in Map Editor & Custom Map Logic Runtime
+    this.mapEditor = new MapEditorController(this);
+    this.playtestReturnToEditor = false;
+    this.playtestDoc = null;
+    this.activeCheckpoint = null;
+    this.parkourRunning = false;
+    this.parkourTimer = 0;
+    this.parkourBest = null;
+    this.scoreZoneAccum = 0;
 
     this.time = 0;
     this.matchTime = MATCH_DURATION;
@@ -134,8 +145,17 @@ export class VoxelStrikeGame {
 
     this.loadMap(this.mapId);
     this._bindEvents();
+    this.refreshCustomMapsInLobby();
     this._syncMenuUI();
     this._syncGarageUI();
+
+    // Direct Map Editor URL entry (?editor=1 or #editor)
+    try {
+      const loc = window.location;
+      if (loc && (loc.search.includes('editor') || loc.hash === '#editor')) {
+        setTimeout(() => this.mapEditor.open(), 0);
+      }
+    } catch {}
 
     this._lastTs = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
@@ -183,9 +203,34 @@ export class VoxelStrikeGame {
   // ===== MAP & MATCH SETUP =====
   loadMap(mapId) {
     this.mapId = mapId;
-    this.map = buildMap(mapId);
+    if (typeof mapId === 'string' && mapId.startsWith('custom:')) {
+      const saved = CustomMapStore.get(mapId.slice(7));
+      if (saved) {
+        this.map = compileCustomMap(saved);
+        this.renderer.buildStaticWorld(this.map.boxes);
+        this._buildMinimapCache();
+        return;
+      }
+      this.mapId = 'sandstorm';
+    }
+    this.map = buildMap(this.mapId);
     this.renderer.buildStaticWorld(this.map.boxes);
     this._buildMinimapCache();
+  }
+
+  startPlaytestDoc(doc) {
+    this.playtestDoc = doc;
+    this.map = compileCustomMap(doc);
+    this.renderer.buildStaticWorld(this.map.boxes);
+    this._buildMinimapCache();
+    this.startMatch(true);
+    this.showBanner(`试玩测试：${doc.name || '自定义地图'}`, '按 F4 或 Esc 暂停菜单可随时返回地图编辑器', '#10b981', 3.4);
+  }
+
+  returnToEditor() {
+    this.audio.updateDroneHum(false);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.mapEditor.open();
   }
 
   _buildMinimapCache() {
@@ -276,12 +321,39 @@ export class VoxelStrikeGame {
         }
       }
     }
+    // Append dynamic Moving Platforms & active Gates for custom maps
+    if (this.map.platforms && this.map.platforms.length) {
+      for (let i = 0; i < this.map.platforms.length; i++) {
+        const pl = this.map.platforms[i];
+        if (!pl.collidable) continue;
+        if (maxX >= pl.x - pl.w * 0.5 && minX <= pl.x + pl.w * 0.5 && maxZ >= pl.z - pl.d * 0.5 && minZ <= pl.z + pl.d * 0.5) {
+          out.push(makeBox(pl.x, pl.y, pl.z, pl.w, pl.h, pl.d, pl.color, pl.tex, 0, true));
+        }
+      }
+    }
+    if (this.map.gates && this.map.gates.length) {
+      for (let i = 0; i < this.map.gates.length; i++) {
+        const g = this.map.gates[i];
+        if (!g.collidable || g.openProgress > 0.72) continue;
+        if (maxX >= g.x - g.w * 0.5 && minX <= g.x + g.w * 0.5 && maxZ >= g.z - g.d * 0.5 && minZ <= g.z + g.d * 0.5) {
+          out.push(makeBox(g.x, g.y, g.z, g.w, g.h, g.d, g.color, g.tex, 0, true));
+        }
+      }
+    }
     return out;
   }
 
-  startMatch() {
+  startMatch(isPlaytest = false) {
     this.audio.init();
-    this.loadMap(this.mapId);
+    if (!isPlaytest) {
+      this.playtestReturnToEditor = false;
+      this.playtestDoc = null;
+      this.loadMap(this.mapId);
+    }
+    this.activeCheckpoint = null;
+    this.parkourRunning = false;
+    this.parkourTimer = 0;
+    this.scoreZoneAccum = 0;
     this.droneCfg = computeDroneConfig(this.droneLoadout);
 
     this.state = 'playing';
@@ -483,7 +555,9 @@ export class VoxelStrikeGame {
 
   _spawnPlayer(slotIdx = null) {
     const team = this.isTeamMode() ? this.playerTeam : 'ffa';
-    const sp = this._pickSpawnPoint(team, slotIdx);
+    const sp = (slotIdx === null && this.activeCheckpoint)
+      ? { x: this.activeCheckpoint.x, y: this.activeCheckpoint.y, z: this.activeCheckpoint.z, yaw: this.player ? this.player.yaw : 0 }
+      : this._pickSpawnPoint(team, slotIdx);
     const w = INFANTRY_WEAPONS[this.weaponId];
     this.player = {
       id: 'player',
@@ -1040,6 +1114,11 @@ export class VoxelStrikeGame {
       }
       this.keys[e.code] = true;
 
+      if (e.code === 'F4' && this.playtestReturnToEditor && (this.state === 'playing' || this.state === 'paused')) {
+        e.preventDefault();
+        this.returnToEditor();
+        return;
+      }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.state === 'playing') this.pauseGame();
         else if (this.state === 'paused') this.resumeGame();
@@ -1125,16 +1204,18 @@ export class VoxelStrikeGame {
     const bind = (el, fn) => el && el.addEventListener('click', fn);
     bind(this.dom.btnStart, () => this.startMatch());
     bind(this.dom.btnResume, () => this.resumeGame());
-    bind(this.dom.btnRestart, () => this.startMatch());
+    bind(this.dom.btnRestart, () => this.playtestReturnToEditor && this.playtestDoc ? this.startPlaytestDoc(this.playtestDoc) : this.startMatch());
     bind(this.dom.btnToMenu, () => this.returnToMenu());
-    bind(this.dom.btnPlayAgain, () => this.startMatch());
+    bind(this.dom.btnPlayAgain, () => this.playtestReturnToEditor && this.playtestDoc ? this.startPlaytestDoc(this.playtestDoc) : this.startMatch());
     bind(this.dom.btnEndMenu, () => this.returnToMenu());
     bind(this.dom.btnTogglePersp, () => this.togglePerspective());
+    bind(document.getElementById('btn-return-editor'), () => this.returnToEditor());
+    bind(document.getElementById('btn-open-editor'), () => this.mapEditor.open());
     bind(this.dom.btnSwitchModePause, () => {
       const idx = MODE_ORDER.indexOf(this.mode);
       this.mode = MODE_ORDER[(idx + 1) % MODE_ORDER.length];
       this._syncMenuUI();
-      this.startMatch();
+      this.playtestReturnToEditor && this.playtestDoc ? this.startPlaytestDoc(this.playtestDoc) : this.startMatch();
     });
     bind(this.dom.btnLaunchDrone, () => {
       this.mode = 'drone';
@@ -1145,6 +1226,10 @@ export class VoxelStrikeGame {
     // Lobby Tabs
     (this.dom.tabBtns || []).forEach((b) => {
       b.addEventListener('click', () => {
+        if (b.dataset.tab === 'editor') {
+          this.mapEditor.open();
+          return;
+        }
         this.lobbyTab = b.dataset.tab;
         this._syncLobbyTabs();
       });
@@ -1367,6 +1452,39 @@ export class VoxelStrikeGame {
     this._updateKillFeedDOM();
   }
 
+  refreshCustomMapsInLobby() {
+    const wrap = document.getElementById('custom-map-section');
+    const grid = document.getElementById('custom-map-grid');
+    if (!wrap || !grid) return;
+    const saved = CustomMapStore.list();
+    wrap.classList.toggle('hidden', saved.length === 0);
+    grid.innerHTML = '';
+    for (const doc of saved) {
+      const id = `custom:${doc.name}`;
+      const card = document.createElement('div');
+      card.className = `choice-btn custom-map-card${this.mapId === id ? ' active' : ''}`;
+      card.dataset.map = id;
+      card.innerHTML = `<div class="choice-title"><span class="paint-swatch" style="background:${doc.config?.skyTop || '#38bdf8'}"></span>${doc.name}</div><div class="choice-desc">自定义 · ${(doc.objects || []).length} 对象</div><div class="custom-map-actions"><span class="cm-edit" title="在编辑器中修改">🛠</span><span class="cm-del" title="删除">✕</span></div>`;
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.cm-edit')) {
+          this.mapEditor.open(doc, doc.name);
+          return;
+        }
+        if (e.target.closest('.cm-del')) {
+          CustomMapStore.remove(doc.name);
+          if (this.mapId === id) this.loadMap('sandstorm');
+          this.refreshCustomMapsInLobby();
+          this._syncMenuUI();
+          return;
+        }
+        this.loadMap(id);
+        this.refreshCustomMapsInLobby();
+        this._syncMenuUI();
+      });
+      grid.appendChild(card);
+    }
+  }
+
   // ===== MAIN LOOP =====
   _loop(ts) {
     const dt = Math.min((ts - this._lastTs) / 1000, 0.05);
@@ -1381,6 +1499,8 @@ export class VoxelStrikeGame {
 
     if (this.state === 'playing') {
       this._updatePlaying(dt);
+    } else if (this.state === 'editor') {
+      this.mapEditor.update(dt);
     } else if (this.state === 'menu') {
       if (this.lobbyTab === 'garage') {
         const showcaseCenter = vec3(0, 15.5, 0);
@@ -1408,6 +1528,197 @@ export class VoxelStrikeGame {
     this.mouse.justLeft = false;
     this.mouse.justRight = false;
     requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _updateCustomMapRuntime(dt) {
+    const map = this.map;
+    if (!map) return;
+
+    // 1. Moving Platforms (oscillate smoothly and carry standing player!)
+    const p = this.player;
+    if (map.platforms && map.platforms.length) {
+      for (const pl of map.platforms) {
+        pl.prevX = pl.x; pl.prevY = pl.y; pl.prevZ = pl.z;
+        const offset = Math.sin(this.time * pl.moveSpeed) * pl.moveRange;
+        pl.x = pl.baseX + (pl.moveAxis === 'x' ? offset : 0);
+        pl.y = Math.max(0, pl.baseY + (pl.moveAxis === 'y' ? offset : 0));
+        pl.z = pl.baseZ + (pl.moveAxis === 'z' ? offset : 0);
+        if (p && p.alive && !this.isPilotingDrone()) {
+          const topY = pl.prevY + pl.h;
+          if (Math.abs(p.y - topY) <= 0.42 &&
+              p.x + 0.45 >= pl.prevX - pl.w * 0.5 && p.x - 0.45 <= pl.prevX + pl.w * 0.5 &&
+              p.z + 0.45 >= pl.prevZ - pl.d * 0.5 && p.z - 0.45 <= pl.prevZ + pl.d * 0.5) {
+            p.x += pl.x - pl.prevX;
+            p.y += pl.y - pl.prevY;
+            p.z += pl.z - pl.prevZ;
+          }
+        }
+      }
+    }
+
+    // 2. Gates (smooth slide open/close & auto-close timer)
+    if (map.gates && map.gates.length) {
+      for (const g of map.gates) {
+        if (g.openTimer > 0) {
+          g.openTimer -= dt;
+          if (g.openTimer <= 0) { g.openTimer = 0; g.targetOpen = 0; }
+        }
+        g.openProgress = damp(g.openProgress, g.targetOpen, 6.5, dt);
+        const shift = g.openProgress * g.slideDist;
+        g.x = g.baseX + (g.slideAxis === 'x' ? shift : 0);
+        g.y = g.baseY + (g.slideAxis === 'y' ? shift : 0);
+        g.z = g.baseZ + (g.slideAxis === 'z' ? shift : 0);
+      }
+    }
+
+    if (this.parkourRunning) this.parkourTimer += dt;
+    if (!p || !p.alive || this.isPilotingDrone()) return;
+
+    const inBox = (b) => (
+      p.x + 0.35 >= b.minX && p.x - 0.35 <= b.maxX &&
+      p.y + 1.6 >= b.minY && p.y <= b.maxY &&
+      p.z + 0.35 >= b.minZ && p.z - 0.35 <= b.maxZ
+    );
+
+    // 3. Death Zones (instant respawn at active checkpoint or spawn!)
+    if (map.deathZones && map.deathZones.length) {
+      for (const dz of map.deathZones) {
+        if (inBox(dz)) {
+          this.damageFlash = 0.8;
+          this.audio.playDeath?.();
+          if (this.activeCheckpoint) {
+            p.x = this.activeCheckpoint.x;
+            p.y = this.activeCheckpoint.y;
+            p.z = this.activeCheckpoint.z;
+            p.vx = 0; p.vy = 0; p.vz = 0;
+            p.hp = p.maxHp;
+            this.showBanner('⚠ 坠入死亡区', '已瞬间传送回检查点', '#ef4444', 1.5);
+          } else {
+            this.deaths++;
+            this._spawnPlayer();
+            this.showBanner('⚠ 坠入死亡区', '已重新复活', '#ef4444', 1.5);
+          }
+          return;
+        }
+      }
+    }
+
+    // 4. Score Zones
+    if (map.scoreZones && map.scoreZones.length) {
+      let insideScore = null;
+      for (const sz of map.scoreZones) {
+        if (inBox(sz)) { insideScore = sz; break; }
+      }
+      if (insideScore) {
+        this.scoreZoneAccum += dt;
+        if (this.scoreZoneAccum >= 0.5) {
+          this.scoreZoneAccum -= 0.5;
+          const pts = Math.max(5, Math.round((insideScore.scoreRate || 25) * 0.5));
+          this.score += pts;
+          this.floatingTexts.push({ x: p.x, y: p.y + 2.2, z: p.z, text: `+${pts} 得分区`, color: '#4ade80', life: 0.75, maxLife: 0.75, scale: 1.0 });
+        }
+      } else {
+        this.scoreZoneAccum = 0;
+      }
+    }
+
+    // 5. Checkpoints
+    if (map.checkpoints && map.checkpoints.length) {
+      for (const cp of map.checkpoints) {
+        if (inBox(cp)) {
+          const same = this.activeCheckpoint && this.activeCheckpoint.id === cp.id;
+          if (!same) {
+            this.activeCheckpoint = { id: cp.id, x: cp.x, y: cp.y + 0.35, z: cp.z };
+            this.audio.playHit(true);
+            this.showBanner('✓ 检查点已激活', '坠落死亡后将在此处复活', '#10b981', 1.8);
+          }
+        }
+      }
+    }
+
+    // 6. Triggers + VoxelScript Rules
+    if (map.triggers && map.triggers.length) {
+      for (const tr of map.triggers) {
+        if (tr.cooldown > 0) tr.cooldown = Math.max(0, tr.cooldown - dt);
+        if (tr.cooldown <= 0 && inBox(tr)) {
+          tr.cooldown = 1.6;
+          // Execute matching VoxelScript onEnter(tag) rules if any; else execute built-in trigger action
+          const rules = (map.scriptRules || []).filter((r) => r.event === 'enter' && r.tag === tr.tag);
+          if (rules.length) {
+            for (const rule of rules) {
+              for (const act of rule.actions) this._executeMapAction(act, tr);
+            }
+          } else {
+            this._executeMapAction({
+              type: tr.action, targetTag: tr.targetTag, duration: tr.duration,
+              text: tr.message, x: tr.tx, y: tr.ty, z: tr.tz, amount: tr.scoreAmt, vy: tr.boostY, fwd: 6,
+            }, tr);
+            if (tr.message && tr.action !== 'message' && tr.action !== 'finish_timer') {
+              this.showBanner(tr.message, '', '#a855f7', 2.0);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  _executeMapAction(act, trig) {
+    const p = this.player;
+    const map = this.map;
+    if (!act || !map) return;
+    if (act.type === 'open_gate') {
+      for (const g of map.gates || []) {
+        if (g.tag === act.targetTag) { g.targetOpen = 1; g.openTimer = act.duration || 6; }
+      }
+      this.audio.playReload();
+    } else if (act.type === 'close_gate') {
+      for (const g of map.gates || []) {
+        if (g.tag === act.targetTag) { g.targetOpen = 0; g.openTimer = 0; }
+      }
+    } else if (act.type === 'toggle_gate') {
+      for (const g of map.gates || []) {
+        if (g.tag === act.targetTag) { g.targetOpen = g.targetOpen > 0.5 ? 0 : 1; g.openTimer = 0; }
+      }
+      this.audio.playReload();
+    } else if (act.type === 'teleport' && p) {
+      p.x = act.x || 0; p.y = act.y || 2; p.z = act.z || 0;
+      p.vx = 0; p.vy = 0; p.vz = 0;
+      this.audio.playJumpPad?.();
+    } else if (act.type === 'boost' && p) {
+      const fwd = forwardFromYawPitch(p.yaw, 0);
+      p.vy = act.vy || 18;
+      p.vx += fwd.x * (act.fwd || 8);
+      p.vz += fwd.z * (act.fwd || 8);
+      p.onGround = false;
+      this.audio.playJumpPad?.();
+    } else if (act.type === 'add_score') {
+      const amt = act.amount || 100;
+      this.score += amt;
+      this.audio.playHit(true);
+    } else if (act.type === 'heal' && p) {
+      p.hp = p.maxHp;
+      this.audio.playHit(true);
+    } else if (act.type === 'checkpoint' && trig) {
+      this.activeCheckpoint = { id: trig.id, x: trig.x, y: trig.y + 0.35, z: trig.z };
+      this.audio.playHit(true);
+    } else if (act.type === 'start_timer') {
+      this.parkourRunning = true;
+      this.parkourTimer = 0;
+      this.audio.playHit(true);
+    } else if (act.type === 'finish_timer') {
+      if (this.parkourRunning) {
+        this.parkourRunning = false;
+        const sec = this.parkourTimer;
+        const isBest = this.parkourBest === null || sec < this.parkourBest;
+        if (isBest) this.parkourBest = sec;
+        this.audio.playKill?.(true);
+        this.showBanner(`🏁 通关用时 ${sec.toFixed(2)}s！`, isBest ? '★ 刷新个人最佳纪录！' : `个人最佳：${this.parkourBest.toFixed(2)}s`, '#fbbf24', 3.6);
+      } else if (act.text) {
+        this.showBanner(act.text, '', '#fbbf24', 2.4);
+      }
+    } else if (act.type === 'message' && act.text) {
+      this.showBanner(act.text, '', '#38bdf8', 2.2);
+    }
   }
 
   _updatePlaying(dt) {
@@ -1467,6 +1778,8 @@ export class VoxelStrikeGame {
 
     if (this.isPilotingDrone()) this._updatePlayerDrone(dt);
     else { this.audio.updateDroneHum(false); this._updatePlayerInfantry(dt); }
+
+    this._updateCustomMapRuntime(dt);
 
     if (this.isInfantryMode()) this._updateBots(dt);
     else this._updateEnemyDrones(dt);
@@ -3092,6 +3405,13 @@ export class VoxelStrikeGame {
     const viewProj = mat4Multiply(mat4Perspective(this.currentFov * DEG2RAD, aspect, 0.12, 620), mat4LookAt(this.camPos, v3Add(this.camPos, fwd), up));
     this.lastViewProj.set(viewProj);
 
+    // Built-in 3D Map Editor Mode: render editor overlays (grid, gizmos, zones, collider wireframes) and finish frame!
+    if (this.state === 'editor') {
+      this.mapEditor.render3DOverlays(r);
+      r.render(viewProj, this.camPos, this.map, this.camPitch, null);
+      return;
+    }
+
     // Live 3D Drone Garage Showcase when in Garage tab!
     if (this.state === 'menu' && this.lobbyTab === 'garage') {
       const hoverY = 15.6 + Math.sin(this.time * 2.4) * 0.18;
@@ -3103,6 +3423,31 @@ export class VoxelStrikeGame {
         rotorAngle: this.time * 38, muzzleFlash: 0, shieldTimer: this.droneLoadout.core === 'nanorepair' ? 1 : 0,
         overdriveTimer: this.droneLoadout.core === 'overdrive' ? 1 : 0,
       }, this.droneCfg, true);
+    }
+
+    // Dynamic Custom Map Objects (Moving Platforms, Gates, Checkpoint & Trigger Beacons)
+    if (this.map.platforms && this.map.platforms.length) {
+      for (const pl of this.map.platforms) {
+        r.pushBox(pl.x, pl.y + pl.h * 0.5, pl.z, pl.w, pl.h, pl.d, pl.color[0], pl.color[1], pl.color[2], 1.0, pl.tex, 0.22);
+      }
+    }
+    if (this.map.gates && this.map.gates.length) {
+      for (const g of this.map.gates) {
+        r.pushBox(g.x, g.y + g.h * 0.5, g.z, g.w, g.h, g.d, g.color[0], g.color[1], g.color[2], 1.0, g.tex, g.openProgress > 0.2 ? 0.45 : 0.12);
+      }
+    }
+    if (this.map.checkpoints && this.map.checkpoints.length) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * 4.5);
+      for (const cp of this.map.checkpoints) {
+        const active = this.activeCheckpoint && this.activeCheckpoint.id === cp.id;
+        const c = active ? [0.16, 0.96, 0.62] : cp.color;
+        r.pushBox(cp.x, cp.y + 1.4, cp.z, 0.35, 2.8, 0.35, c[0], c[1], c[2], 0.55 + pulse * 0.3, TEX.SOLID, 0.95);
+      }
+    }
+    if (this.map.triggers && this.map.triggers.length) {
+      for (const tr of this.map.triggers) {
+        r.pushBox(tr.x, tr.y + 0.08, tr.z, tr.w, 0.12, tr.d, tr.color[0], tr.color[1], tr.color[2], 0.22, TEX.SOLID, 0.8);
+      }
     }
 
     // Boost Rings (Drone Mode & Lobby Flyover)
@@ -3492,6 +3837,33 @@ export class VoxelStrikeGame {
       ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fillText(this.banner.text, cx + 2, h * 0.24 + 2);
       ctx.fillStyle = this.banner.color; ctx.fillText(this.banner.text, cx, h * 0.24);
       if (this.banner.sub) { ctx.font = `600 ${13 * dpr}px system-ui, sans-serif`; ctx.fillStyle = '#f8fafc'; ctx.fillText(this.banner.sub, cx, h * 0.24 + 24 * dpr); }
+      ctx.restore();
+    }
+
+    if (this.parkourRunning || this.parkourBest !== null) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      const label = this.parkourRunning
+        ? `⏱ 跑酷计时  ${this.parkourTimer.toFixed(2)}s`
+        : `🏁 最佳用时  ${this.parkourBest.toFixed(2)}s`;
+      const bw = 188 * dpr, bh = 28 * dpr, bx = cx - bw * 0.5, by = 78 * dpr;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = this.parkourRunning ? '#22d3ee' : '#fbbf24';
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.font = `800 ${13 * dpr}px monospace`;
+      ctx.fillStyle = this.parkourRunning ? '#38bdf8' : '#fbbf24';
+      ctx.fillText(label, cx, by + 18.5 * dpr);
+      ctx.restore();
+    }
+
+    if (this.playtestReturnToEditor) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = `700 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.92)';
+      ctx.fillText('🛠 编辑器试玩中 · 按 [F4] 或 [Esc] 随时返回地图编辑器', cx, h - 14 * dpr);
       ctx.restore();
     }
 
@@ -4173,6 +4545,8 @@ export class VoxelStrikeGame {
     this.dom.pauseOverlay.classList.toggle('hidden', this.state !== 'paused');
     this.dom.gameoverOverlay.classList.toggle('hidden', this.state !== 'gameover');
     this.dom.hudLayer.classList.toggle('hidden', this.state !== 'playing');
+    document.getElementById('editor-overlay')?.classList.toggle('hidden', this.state !== 'editor');
+    document.getElementById('btn-return-editor')?.classList.toggle('hidden', !this.playtestReturnToEditor);
     this.dom.scoreboardModal.classList.add('hidden');
     this._updateControlBadge();
     this._onPeerChange();
